@@ -1,4 +1,6 @@
 * { box-sizing: border-box; }
+/* Dark backdrop behind the artwork previews. It belongs to the artwork, not the theme. */
+:root { --art-backdrop: #080808; }
 body { margin: 0; min-width: 0; }
 .frame { max-width: 68rem; padding-inline: clamp(1rem, 4vw, 2.25rem); margin-inline: auto; }
 header, footer { border-block-end: 1px solid var(--line); }
@@ -7,8 +9,8 @@ header, footer { border-block-end: 1px solid var(--line); }
 }
 .top, .bottom, .download { justify-content: space-between; }
 .top, .bottom { min-height: 4rem; padding-block: .5rem; }
-.top-links label { flex-direction: row; align-items: center; flex-wrap: wrap; }
-.wordmark { color: var(--text); text-decoration: none; font-size: 1.2rem; font-weight: 650; }
+.top-links a, .bottom a, .intro a { display: inline-flex; align-items: center; min-height: 44px; }
+.wordmark { display: inline-block; line-height: 44px; color: var(--text); text-decoration: none; font-size: 1.2rem; font-weight: 650; }
 .wordmark span { color: var(--accent); display: inline-block; }
 a { color: var(--accent); text-underline-offset: .2em; }
 .intro { padding-block: 2rem 1.5rem; }
@@ -19,8 +21,9 @@ p { line-height: 1.45; }
 .patterns { margin-block-end: 1.5rem; }
 .pattern-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin-block-start: .75rem; }
 button.pattern-card { display: flex; flex-direction: column; min-width: 0; padding: 0; text-align: start; }
-.pattern-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: #080808; }
+.pattern-card img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; background: var(--art-backdrop); }
 .pattern-card span { padding: .65rem .75rem; }
+.pattern-card span .slash { padding: 0; color: var(--accent); }
 .pattern-viewer {
   width: min(94vw, 96rem); max-width: none; max-height: 94dvh;
   padding: 0; border: 1px solid var(--line); background: var(--surface); color: var(--text);
@@ -32,12 +35,12 @@ button.pattern-card { display: flex; flex-direction: column; min-width: 0; paddi
 .viewer-top, .viewer-actions { display: flex; align-items: center; gap: .75rem; padding: .6rem .8rem; }
 .viewer-top { justify-content: space-between; }
 .viewer-actions { justify-content: flex-end; }
-.pattern-viewer img, .pattern-viewer video { display: block; width: 100%; max-height: calc(94dvh - 8rem); object-fit: contain; background: #080808; }
+.pattern-viewer img, .pattern-viewer video { display: block; width: 100%; max-height: calc(94dvh - 8rem); object-fit: contain; background: var(--art-backdrop); }
 .workspace { display: grid; grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr); border: 1px solid var(--line); }
 .options { display: flex; flex-direction: column; gap: 1rem; padding: 1.2rem; border-inline-end: 1px solid var(--line); }
 label { display: flex; flex-direction: column; gap: .35rem; font-size: .9rem; font-weight: 600; }
 select, button, .button {
-  min-height: 44px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
+  min-height: 44px; border: 1px solid var(--edge); background: var(--surface); color: var(--text);
   border-radius: 0; padding: .6rem .8rem; font: inherit;
 }
 select {
@@ -45,17 +48,21 @@ select {
   background: linear-gradient(45deg, transparent 55%, var(--muted) 55%) right 1rem center / 5px 5px no-repeat,
     linear-gradient(135deg, var(--muted) 55%, transparent 55%) right .69rem center / 5px 5px no-repeat;
 }
-.top-links select { width: auto; }
 button, .button { cursor: pointer; font-size: .9rem; font-weight: 600; }
 .button { display: inline-flex; align-items: center; text-decoration: none; }
-button:hover, .button:hover { background: var(--hover); }
-button.primary, .button.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); }
-button.primary:hover, .button.primary:hover { filter: brightness(.9); }
-button:disabled { cursor: default; opacity: .6; }
+button:hover, .button:hover { border-color: var(--muted); background: var(--hover); }
+/* The one primary action of a view. Matches the kit's .sd-primary. */
+button.primary, .button.primary {
+  border-color: var(--light-accent); background: var(--brand-green); color: var(--dark-surface);
+  font-size: .83rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+}
+button.primary:hover, .button.primary:hover { border-color: var(--brand-green); background: var(--dark-surface); color: var(--brand-green); }
+button:disabled, button.primary:disabled { cursor: default; border-color: var(--line); background: var(--hover); color: var(--muted); }
+.footer-mark { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; color: var(--muted); font-size: .88rem; cursor: default; user-select: none; }
 .check { min-height: 44px; flex-direction: row; align-items: center; }
 .check input { accent-color: var(--accent); width: 1.1rem; height: 1.1rem; }
 [hidden] { display: none !important; }
-.preview { background: #080808; border-block-end: 1px solid var(--line); display: grid; place-items: center; height: clamp(17rem, 47vw, 31rem); padding: 1rem; }
+.preview { background: var(--art-backdrop); border-block-end: 1px solid var(--line); display: grid; place-items: center; height: clamp(17rem, 47vw, 31rem); padding: 1rem; }
 .preview img { display: block; width: 100%; height: 100%; object-fit: contain; min-width: 0; min-height: 0; }
 .download { padding: 1rem 1.2rem; }
 .status { margin: 0 1.2rem .75rem; color: var(--muted); }

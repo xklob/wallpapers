@@ -1,20 +1,45 @@
-/* Include once with konami.css. A [data-konami-toggle] button is the touch entry point. */
+/* klob // Standard Design kit 2.0.0. Include once with konami.css.
+   Hidden easter egg. Keyboard: Up, Up, Down, Down, Left, Right, Left, Right, B, A. Escape exits.
+   Touch: seven taps within three seconds on an element marked data-konami-taps (use the version label).
+   Do not add a visible trigger or hint. The shared 404 page is the only place that shows the sequence. */
 (() => {
   const root = document.documentElement;
   const code = ["arrowup", "arrowup", "arrowdown", "arrowdown", "arrowleft", "arrowright", "arrowleft", "arrowright", "b", "a"];
   const entered = [];
   const editors = 'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="slider"], [role="menu"], [role="tablist"], [role="radiogroup"], [role="spinbutton"]';
+  let taps = 0;
+  let firstTap = 0;
   function setRainbow(enabled) {
     root.classList.toggle("psychedelic", enabled);
-    for (const button of document.querySelectorAll("[data-konami-toggle]")) button.setAttribute("aria-pressed", String(enabled));
-    for (const message of document.querySelectorAll("[data-konami-status]")) message.textContent = enabled ? "Rainbow effect on. Press Escape to exit." : "Rainbow effect off.";
+    for (const message of document.querySelectorAll("[data-konami-status]")) {
+      message.textContent = enabled ? "Rainbow effect on. Press Escape to exit." : "Rainbow effect off.";
+    }
   }
   function toggle() {
     entered.length = 0;
+    taps = 0;
     setRainbow(!root.classList.contains("psychedelic"));
   }
   document.addEventListener("click", event => {
-    if (event.target.closest?.("[data-konami-toggle]")) toggle();
+    if (root.classList.contains("psychedelic") && event.target.closest?.("[data-konami-exit]")) {
+      entered.length = 0;
+      taps = 0;
+      setRainbow(false);
+    }
+  });
+  // Taps use pointerup: iOS Safari does not send a click from plain text up to the document.
+  document.addEventListener("pointerup", event => {
+    if (event.isPrimary === false) return;
+    if (!event.target.closest?.("[data-konami-taps]")) {
+      taps = 0;
+      return;
+    }
+    if (!taps || event.timeStamp - firstTap > 3000) {
+      taps = 0;
+      firstTap = event.timeStamp;
+    }
+    taps += 1;
+    if (taps === 7) toggle();
   });
   document.addEventListener("keydown", event => {
     if (event.repeat) return;

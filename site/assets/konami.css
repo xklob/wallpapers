@@ -1,4 +1,10 @@
-/* The rainbow and its slow warp are shared with klob.io. */
+/* klob // Standard Design kit 2.0.0. The rainbow and its slow warp are shared with klob.io. */
+[data-konami-taps] {
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
 html:root.psychedelic {
   color-scheme: light;
   background: #f2d6de;
@@ -10,9 +16,14 @@ html.psychedelic body {
   --line: rgb(35 20 45 / .32);
   --surface: rgb(255 255 255 / .8);
   --hover: rgb(255 255 255 / .58);
+  --edge: rgb(35 20 45 / .58);
   --accent: #005e18;
   --accent-soft: #e2f4df;
   --accent-border: #64866a;
+  --error: #8f1a12;
+  --error-soft: #fce9e7;
+  --warning: #6f4100;
+  --warning-soft: #fbf0d6;
   isolation: isolate;
   background: transparent;
   color: var(--text);

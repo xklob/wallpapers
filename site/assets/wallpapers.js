@@ -11,7 +11,6 @@ const style = byId('style');
 const camera = byId('camera');
 const homeScreen = byId('home-screen');
 const statusBar = byId('status-bar');
-const appearance = byId('appearance');
 const preview = byId('preview');
 const png = byId('png');
 const svg = byId('svg');
@@ -63,7 +62,7 @@ function options(select, entries, fallback) {
 function theme() {
   return themes.find(item => item.id === collection.value);
 }
-function patternCard(name, poster, onOpen) {
+function patternCard(name, poster, onOpen, context) {
   const card = document.createElement('button');
   card.type = 'button';
   card.className = 'pattern-card';
@@ -74,6 +73,13 @@ function patternCard(name, poster, onOpen) {
   image.decoding = 'async';
   const caption = document.createElement('span');
   caption.textContent = name;
+  if (context) {
+    const slash = document.createElement('span');
+    slash.className = 'slash';
+    slash.setAttribute('aria-hidden', 'true');
+    slash.textContent = '//';
+    caption.append(' ', slash, ' ' + context);
+  }
   card.append(image, caption);
   card.addEventListener('click', onOpen);
   return card;
@@ -114,14 +120,14 @@ function updatePatternGallery(active) {
     }));
   }
   for (const {name, poster, video} of active.livePreviews ?? []) {
-    cards.push(patternCard(name + ' · Android app', poster, () => {
+    cards.push(patternCard(name, poster, () => {
       viewerVideo.poster = poster;
       viewerVideo.src = video;
       openPatternViewer(name, true);
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         viewerVideo.play().catch(() => {});
       }
-    }));
+    }, 'Android app'));
   }
   patternGrid.replaceChildren(...cards);
   byId('patterns').hidden = !cards.length;
@@ -140,10 +146,10 @@ function updateCollections() {
     const mib = Number.isFinite(active.pngArchiveBytes) && active.pngArchiveBytes > 0
       ? Math.round(active.pngArchiveBytes / 1048576) : 0;
     const size = mib > 0 ? ' // ' + new Intl.NumberFormat().format(mib) + ' MiB' : '';
-    release.textContent = 'Download PNG Pack' + size;
+    release.textContent = 'Download PNG pack' + size;
   } else {
     release.href = 'https://github.com/xklob/wallpapers/releases';
-    release.textContent = 'View PNG Releases';
+    release.textContent = 'View PNG releases';
   }
   byId('pack-detail').textContent = active.packNote ?? (active.files.length + ' wallpapers per format.');
   updateManufacturers();
@@ -159,7 +165,7 @@ function updateScreens() {
   const presets = devices(theme()).filter(device =>
     device.family === group.value && device.manufacturer === manufacturer.value);
   options(screen, presets.map(({ id, name, width, height }) =>
-    [id, name + ' · ' + width + ' × ' + height]), 'pixel_11');
+    [id, name + ' // ' + width + ' × ' + height]), 'pixel_11');
   updatePreview();
 }
 function updatePreview() {
@@ -216,12 +222,6 @@ function updatePreview() {
   byId('detail').textContent = detail.join(' ');
   status.textContent = '';
 }
-appearance.value = document.documentElement.dataset.theme || 'system';
-appearance.addEventListener('change', () => {
-  if (appearance.value === 'system') delete document.documentElement.dataset.theme;
-  else document.documentElement.dataset.theme = appearance.value;
-  try { localStorage.setItem('klob-wallpaper-theme', appearance.value); } catch {}
-});
 collection.addEventListener('change', updateCollections);
 patternViewer.addEventListener('click', event => {
   if (event.target === patternViewer) patternViewer.close();
@@ -289,6 +289,6 @@ try {
   options(collection, themes.map(item => [item.id, item.label]));
   updateCollections();
 } catch {
-  byId('selection-name').textContent = 'Wallpapers Unavailable';
+  byId('selection-name').textContent = 'Wallpapers unavailable';
   status.textContent = 'Reload to try again.';
 }

@@ -6,26 +6,28 @@
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="Geometric wallpapers for phones, tablets, foldables and desktops. Download at your screen size in PNG or SVG.">
 <link rel="canonical" href="https://wallpapers.klob.io/">
-<link rel="icon" href="/assets/favicon.svg">
-<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="icon" href="/assets/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
+<link rel="icon" href="/assets/favicon.svg" sizes="any" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" sizes="180x180">
+<script src="/assets/theme-init.js"></script>
 <link rel="stylesheet" href="/assets/standard.css">
 <link rel="stylesheet" href="/assets/konami.css">
 <link rel="stylesheet" href="/assets/wallpapers.css">
-<script src="/assets/theme.js"></script>
+<script defer src="/assets/theme.js"></script>
 <script defer src="/assets/konami.js"></script>
 <script type="module" src="/assets/wallpapers.js"></script>
-<title>Wallpapers // klob</title>
+<title>wallpapers // klob</title>
 </head>
 <body>
 <header><div class="frame top">
-<a href="/" class="wordmark">klob <span data-konami-ink>//</span> wallpapers</a>
+<a href="/" class="wordmark">klob <span data-konami-ink aria-hidden="true">//</span> wallpapers</a>
 <div class="top-links">
 <a href="https://klob.io/">klob.io</a>
-<label>Appearance <select id="appearance" aria-label="Appearance"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<div data-theme-picker></div>
 </div></div></header>
 <main class="frame">
 <section class="intro">
-<h1>Wallpapers</h1>
+<h1 data-name>wallpapers</h1>
 <p>Geometric wallpapers sized for your screen.</p>
 <p><a href="#android">Get the Android wallpaper app</a></p>
 </section>
@@ -38,19 +40,19 @@
 <h2 id="pick-heading">Pick A Wallpaper</h2>
 <label>Collection <select id="collection"></select></label>
 <label>Pattern <select id="pattern"></select></label>
-<label>Device Type <select id="device-group"></select></label>
+<label>Device type <select id="device-group"></select></label>
 <label>Manufacturer <select id="manufacturer"></select></label>
 <label>Model <select id="screen"></select></label>
-<label>Style <select id="style"><option value="original">Plain</option><option value="rgb_border">RGB Border</option></select></label>
-<label class="check" id="camera-label" hidden><input id="camera" type="checkbox"> RGB Camera Ring</label>
-<label class="check" id="home-label" hidden><input id="home-screen" type="checkbox"> Home Row &amp; Search Outline</label>
-<label class="check" id="status-bar-label" hidden><input id="status-bar" type="checkbox"> Status Bar Outline</label>
+<label>Style <select id="style"><option value="original">Plain</option><option value="rgb_border">RGB border</option></select></label>
+<label class="check" id="camera-label" hidden><input id="camera" type="checkbox"> RGB camera ring</label>
+<label class="check" id="home-label" hidden><input id="home-screen" type="checkbox"> Home row &amp; search outline</label>
+<label class="check" id="status-bar-label" hidden><input id="status-bar" type="checkbox"> Status bar outline</label>
 <p id="detail" class="muted"></p>
 </section>
 <section class="result" aria-label="Wallpaper preview">
 <div class="preview"><img id="preview" alt="" hidden></div>
 <div class="download">
-<div><strong id="selection-name">Loading Wallpapers</strong><br><span class="muted" id="dimensions"></span></div>
+<div><strong id="selection-name">Loading wallpapers</strong><br><span class="muted" id="dimensions"></span></div>
 <div class="actions"><button class="primary" id="png" type="button" disabled>Download PNG</button><a class="button" id="svg" hidden>Download SVG</a></div>
 </div>
 <p class="status" role="status" id="status"></p>
@@ -59,18 +61,18 @@
 <section class="packs">
 <h2>Download The Collection</h2>
 <p class="muted" id="pack-detail"></p>
-<div class="actions"><a class="button" id="archive" hidden>Download SVG Pack</a><a class="button" id="release" href="https://github.com/xklob/wallpapers/releases">View PNG Releases</a></div>
+<div class="actions"><a class="button" id="archive" hidden>Download SVG pack</a><a class="button" id="release" href="https://github.com/xklob/wallpapers/releases">View PNG releases</a></div>
 </section>
 <section class="packs" id="android" aria-labelledby="android-heading">
-<h2 id="android-heading">Wallpapers for Android &amp; Wear OS</h2>
+<h2 id="android-heading">Wallpapers For Android &amp; Wear OS</h2>
 <p class="muted">Bright Honeycomb is one connected grid of shared edges. Color travels along the lines in the three geometric patterns. Set Framing zoom from 0.25× to 4× while previewing Home or Lock. All four patterns support live and still wallpapers across 603 screen profiles.</p>
 <div class="actions">
-<a class="button primary" id="download-android" aria-describedby="android-download-details" href="https://github.com/xklob/wallpapers/releases/download/apps-v1.13.0/RGB-Geometry-Live-1.11.0.apk">Download Android APK</a>
-<a class="button" href="https://github.com/xklob/wallpapers/releases/download/apps-v1.13.0/RGB-Honeycomb-Pixel-Watch-3.apk">Download Wear OS Face</a>
-<a class="button" href="https://github.com/xklob/wallpapers/releases/download/apps-v1.13.0/RGB-Honeycomb-Live-Pixel-Watch-3.apk">Download Wear OS Live App</a>
+<a class="button" id="download-android" aria-describedby="android-download-details" href="https://github.com/xklob/wallpapers/releases/download/apps-v1.13.0/RGB-Geometry-Live-1.11.0.apk">Download Android APK</a>
+<a class="button" href="https://github.com/xklob/wallpapers/releases/download/apps-v1.13.0/RGB-Honeycomb-Pixel-Watch-3.apk">Download Wear OS face</a>
+<a class="button" href="https://github.com/xklob/wallpapers/releases/download/apps-v1.13.0/RGB-Honeycomb-Live-Pixel-Watch-3.apk">Download Wear OS live app</a>
 <a class="button" href="https://github.com/xklob/wallpapers/releases/download/apps-v1.13.0/RGB-Poly-Pixel-Watch-3.apk">Download rgb poly</a>
 </div>
-<p class="muted" id="android-download-details">rgb geometry live 1.11.0 // Android 13 or newer</p>
+<p class="muted" id="android-download-details">rgb geometry live 1.11.0 <span aria-hidden="true">//</span> Android 13 or newer</p>
 <p class="muted">Updating from 1.9.0 or earlier? Uninstall the old app first. This release uses a new signing key, so reinstalling resets saved app settings.</p>
 <ol>
 <li>Install the Android APK, or install <strong>rgb geometry live</strong> through klobstore.</li>
@@ -91,8 +93,8 @@
 </picture>
 <video id="pattern-viewer-video" aria-labelledby="pattern-viewer-title" controls loop muted playsinline preload="none" hidden></video>
 <p class="muted" id="live-availability" hidden>Live and still in the Android app. No web PNG or SVG download.</p>
-<div class="viewer-actions"><button class="primary" id="use-pattern" type="button">Use This Pattern</button><a class="button primary" id="live-app" href="#android" hidden>Get the Android app</a></div>
+<div class="viewer-actions"><button class="primary" id="use-pattern" type="button">Use this pattern</button><a class="button primary" id="live-app" href="#android" hidden>Get the Android app</a></div>
 </dialog>
-<footer><div class="frame bottom"><div><a href="https://design.klob.io/">Standard Design</a> <a href="https://github.com/xklob/wallpapers">Source on GitHub</a></div></div></footer>
+<footer><div class="frame bottom"><div><a href="https://design.klob.io/">Standard Design</a> <a href="https://github.com/xklob/wallpapers">Source on GitHub</a></div><span class="footer-mark" data-konami-taps><span aria-hidden="true">//</span></span></div></footer>
 </body>
 </html>
