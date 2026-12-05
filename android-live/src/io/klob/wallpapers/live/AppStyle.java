@@ -22,7 +22,7 @@ import android.widget.TextView;
 /** Native controls using the klob standard design tokens. */
 final class AppStyle {
     static final int GREEN = 0xff00ff00;
-    static final int SYSTEM = 0, LIGHT = 1, DARK = 2, CHEVRON = 3, RAINBOW = 4;
+    static final int SYSTEM = 0, LIGHT = 1, DARK = 2, CHEVRON = 3;
     final int surface, panel, text, muted, line, hover, accent, soft, accentBorder;
     final Typeface regular, semibold;
     private final Context context;
@@ -173,10 +173,6 @@ final class AppStyle {
             } else if (variant == CHEVRON) {
                 canvas.drawLine(8, 6, 14, 12, paint);
                 canvas.drawLine(14, 12, 8, 18, paint);
-            } else {
-                canvas.drawArc(2, 4, 22, 24, 180, 180, false, paint);
-                canvas.drawArc(5, 7, 19, 21, 180, 180, false, paint);
-                canvas.drawArc(8, 10, 16, 18, 180, 180, false, paint);
             }
             canvas.restore();
         }

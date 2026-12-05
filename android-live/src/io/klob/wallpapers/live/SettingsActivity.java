@@ -35,6 +35,8 @@ import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import java.io.IOException;
 import java.util.EnumMap;
@@ -62,10 +64,16 @@ public final class SettingsActivity extends Activity {
     private AppStyle style;
     private ScrollView scroll;
     private TextView mark;
-    private Button rainbowButton;
     private ValueAnimator rainbowMotion;
     private int keyProgress;
     private boolean rainbowOn;
+    private static final int RAINBOW_TAPS = 7;
+    private static final long RAINBOW_TAP_WINDOW_MS = 3000;
+    private int versionTaps;
+    private long firstVersionTap;
+    private final OnBackInvokedCallback rainbowBack = () -> {
+        if (rainbowOn) toggleRainbow();
+    };
     private static final int[] RAINBOW_SEQUENCE = {
         KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
         KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
@@ -171,9 +179,6 @@ public final class SettingsActivity extends Activity {
         title.setPadding(dp(8), 0, 0, 0);
         title.setAccessibilityHeading(true);
         brand.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-        rainbowButton = style.iconButton(AppStyle.RAINBOW, "Rainbow effect");
-        rainbowButton.setOnClickListener(view -> toggleRainbow());
-        brand.addView(rainbowButton, new LinearLayout.LayoutParams(dp(48), dp(48)));
 
         addThemePicker(column, theme);
         addPreviewActions(addPanel(column, "Apply Wallpaper"));
@@ -253,6 +258,7 @@ public final class SettingsActivity extends Activity {
         speed.setEnabled(Settings.enabled(preferences, Settings.ANIMATE));
         addAudioSync(colorControls);
         addAudioTuner(audioDetails);
+        addVersionLabel(column);
         refreshAppearance();
         if (savedInstanceState != null) scroll.post(() -> {
             scroll.scrollTo(0, savedInstanceState.getInt("scroll_y"));
@@ -460,9 +466,48 @@ public final class SettingsActivity extends Activity {
         panel.addView(spinner, fullWidth(-2, 0));
     }
 
+    private void addVersionLabel(LinearLayout column) {
+        TextView version = new TextView(this);
+        version.setText(versionLabel());
+        style.text(version, 13, style.muted, false);
+        version.setMinHeight(dp(48));
+        version.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        version.setOnClickListener(view -> onVersionTap());
+        version.setSoundEffectsEnabled(false);
+        column.addView(version, fullWidth(-2, 12));
+    }
+
+    private String versionLabel() {
+        String name = getString(R.string.app_name);
+        try {
+            String version = getPackageManager().getPackageInfo(
+                    getPackageName(), PackageManager.PackageInfoFlags.of(0)).versionName;
+            if (version != null && !version.isEmpty()) return name + " " + version;
+        } catch (PackageManager.NameNotFoundException ignored) {}
+        return name;
+    }
+
+    private void onVersionTap() {
+        long now = SystemClock.uptimeMillis();
+        if (versionTaps == 0 || now - firstVersionTap > RAINBOW_TAP_WINDOW_MS) {
+            versionTaps = 0;
+            firstVersionTap = now;
+        }
+        if (++versionTaps >= RAINBOW_TAPS) {
+            versionTaps = 0;
+            toggleRainbow();
+        }
+    }
+
     private void toggleRainbow() {
         rainbowOn = !rainbowOn;
-        rainbowButton.setSelected(rainbowOn);
+        versionTaps = 0;
+        if (rainbowOn) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_DEFAULT, rainbowBack);
+        } else {
+            getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback(rainbowBack);
+        }
         if (rainbowMotion != null) rainbowMotion.cancel();
         if (!rainbowOn) {
             scroll.setBackgroundColor(style.surface);
@@ -476,6 +521,15 @@ public final class SettingsActivity extends Activity {
         rainbowMotion.setRepeatCount(ValueAnimator.INFINITE);
         rainbowMotion.addUpdateListener(frame -> tintRainbow((Float) frame.getAnimatedValue()));
         rainbowMotion.start();
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (rainbowOn) {
+            toggleRainbow();
+            return;
+        }
+        super.onBackPressed();
     }
 
     private void tintRainbow(float hue) {
