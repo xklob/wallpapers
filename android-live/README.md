@@ -2,6 +2,12 @@
 
 The Android 13+ app includes **Mandelbrot Zoom** and the three RGB patterns from [wallpapers.klob.io](https://wallpapers.klob.io/). All four work offline with the 603 model and screen profiles, including foldable panels, tablets, and desktop sizes.
 
+| Light | Dark |
+| --- | --- |
+| ![rgb geometry live settings in the light theme](docs/settings-light.png) | ![rgb geometry live settings in the dark theme](docs/settings-dark.png) |
+
+Screenshots are from version 1.12.0 on an Android 16 emulator.
+
 **Mandelbrot Zoom** starts on the full black silhouette with a cobalt field and luminous edges, then dives into a real miniature Mandelbrot set. At 1×, the zoom loops every 32 seconds. It offers 0.25× to 4× speed and 15, 30, or 60 fps caps. Actual frame rate depends on the device. Mandelbrot offers **Balanced** half-resolution textures, **High** full-resolution textures, and **Ultra** full-resolution textures with four-sample antialiasing. The outlines stay in place as you zoom. The regular wallpaper button saves a still view.
 
 Open **rgb geometry live** and choose **Home** or **Lock** in the pinned preview panel. Tap **Enlarge** for a larger preview. Under **Wallpaper**, tap **Model** to search by name, manufacturer, or resolution. Select the entry for the panel and orientation you want to use. On a fresh install, the app tries to match the hardware model and screen. If Android reports an unfamiliar product code, it suggests a size and leaves hardware-specific outlines off until you choose them. Choose a pattern and toggle **RGB border**. Camera rings appear on supported models. Pixel 11 Pro XL supports status bar and home row outlines. Pixel Tablet has separate landscape and portrait home row layouts. Choose **Home screen** to enable the home row. The Lock preview and applied Lock wallpaper use the Lock layout. Use **Rotation** to turn any pattern clockwise from 0° to 360°. **Framing zoom** ranges from 0.25× to 4×, with 1× as the original fit. Zoom out to reveal more cells in Bright Honeycomb, Spaced Hexagons, and Wireframe Cubes. It works on live and still wallpapers and does not change the fractal’s animation speed or move the outlines. Home and Lock remember separate rotation and zoom settings. The artwork is cropped to fill the screen, while the RGB border, camera ring, and system UI outlines stay in place. The settings screen follows Android’s theme unless you pick Light or Dark. Home and Lock selections of the retired honeycomb variant switch to Bright Honeycomb. Saved Menger selections switch to Mandelbrot Zoom, keeping their framing, colors, and animation speed.
@@ -15,7 +21,7 @@ The live wallpaper fits the artwork to its surface and animates only while visib
 
 ## Audio Sync
 
-With **Animate colors** on, enable **Audio Sync** and grant Android's audio permission. **Device audio** uses Android's output-mix FFT. **Microphone** follows ambient sound. Tap **Start microphone** in the app to arm that session and **Stop microphone** to end it. The microphone is released while the wallpaper and preview are hidden, and the session never saves audio. Silence fades back to the normal animation. Audio Sync is off by default.
+With **Animate colors** on, enable **Audio sync** and grant Android's audio permission. **Device audio** uses Android's output-mix FFT. **Microphone** follows ambient sound. Tap **Start microphone** in the app to arm that session and **Stop microphone** to end it. The microphone is released while the wallpaper and preview are hidden, and the session never saves audio. Silence fades back to the normal animation. Audio Sync is off by default.
 
 **Auto (device audio first)** monitors playback while the wallpaper or preview is visible. Tap **Start microphone fallback** to allow room sound after about 1.25 seconds of quiet. Playback takes priority as soon as it returns, and the microphone recorder closes during playback. If Android reports active playback without a usable signal, the animation stays ambient until capture is available or playback pauses.
 

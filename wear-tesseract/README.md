@@ -2,6 +2,10 @@
 
 Standalone always-on Wear OS rave app (`io.klob.wallpapers.watch.tesseract`) that renders Poly's exact 6-solid morph loop (**Cube → Cuboctahedron → Octahedron → Icosahedron → Tetrahedron → Truncated tetrahedron → Cube**) with geometric truncation and core-fold transitions, dotted hidden edges, neon glowing front edges, continuous RGB hue rotation, and live microphone bass reactivity at ~45 FPS.
 
+![rgb poly on a round Wear OS screen](docs/poly.png)
+
+Screenshot from version 1.1.0 on a Wear OS emulator.
+
 ## Controls
 
 - **Single tap:** cycle display modes (`PURE` // `CLOCK` // `DIM`)
@@ -19,7 +23,7 @@ adb connect WATCH_IP:DEBUG_PORT
 adb -s WATCH_IP:DEBUG_PORT install -r RGB-Poly-Pixel-Watch-3.apk
 ```
 
-Launch **rgb poly** from your watch's app list (installs alongside **RGB Honeycomb Live**).
+Launch **rgb poly** from your watch's app list (installs alongside **rgb honeycomb live**).
 
 ## Build
 

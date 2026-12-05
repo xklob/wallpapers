@@ -1,6 +1,10 @@
-# RGB Honeycomb for Wear OS
+# rgb honeycomb for Wear OS
 
 A round, black-and-RGB face for the Pixel Watch 3 in both sizes. The interactive face shows the time, date, live heart rate, and watch battery level in Space Grotesk with a continuous 10-second full-face hue shift. Always-on mode shows the dimmed time rotating through the RGB spectrum each minute. Wear OS draws the face using Watch Face Format v4.
+
+![rgb honeycomb watch face on a round Wear OS screen](docs/watch-face.png)
+
+Screenshot from version 1.1.2 on a Wear OS emulator. The heart rate reads `--` there because the emulator has no sensor.
 
 ## Install
 
@@ -12,7 +16,7 @@ adb connect WATCH_IP:DEBUG_PORT
 adb -s WATCH_IP:DEBUG_PORT install -r RGB-Honeycomb-Pixel-Watch-3.apk
 ```
 
-Long-press the current watch face on the watch, add a face, and select **RGB Honeycomb**. See [Wear OS wireless debugging](https://developer.android.com/training/wearables/get-started/debug-wifi) for pairing details.
+Long-press the current watch face on the watch, add a face, and select **rgb honeycomb**. See [Wear OS wireless debugging](https://developer.android.com/training/wearables/get-started/debug-wifi) for pairing details.
 
 ## Build
 

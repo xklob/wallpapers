@@ -1,20 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- klob Standard Design role tokens. Controls are styled in AppStyle.java; these items keep
+         anything the platform draws on the same surface, text and accent colors. -->
     <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">@font/space_grotesk_regular</item>
-        <item name="android:windowBackground">#101010</item>
-        <item name="android:statusBarColor">#101010</item>
-        <item name="android:navigationBarColor">#101010</item>
+        <item name="android:windowBackground">#171717</item>
+        <item name="android:colorBackground">#171717</item>
+        <item name="android:statusBarColor">#171717</item>
+        <item name="android:navigationBarColor">#171717</item>
         <item name="android:colorAccent">#00ff00</item>
+        <item name="android:colorPrimary">#00ff00</item>
+        <item name="android:textColorPrimary">#eeeeea</item>
+        <item name="android:textColorSecondary">#a5a5a0</item>
+        <item name="android:colorControlNormal">#a5a5a0</item>
         <item name="android:windowLightStatusBar">false</item>
+        <item name="android:spinnerStyle">@style/Spinner</item>
     </style>
     <style name="AppThemeLight" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">@font/space_grotesk_regular</item>
         <item name="android:windowBackground">#fafaf8</item>
+        <item name="android:colorBackground">#fafaf8</item>
         <item name="android:statusBarColor">#fafaf8</item>
         <item name="android:navigationBarColor">#fafaf8</item>
         <item name="android:colorAccent">#007500</item>
+        <item name="android:colorPrimary">#007500</item>
+        <item name="android:textColorPrimary">#202020</item>
+        <item name="android:textColorSecondary">#686862</item>
+        <item name="android:colorControlNormal">#686862</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:spinnerStyle">@style/Spinner</item>
+    </style>
+    <!-- Drop-down lists are flat outlined panels: no shadow. -->
+    <style name="Spinner" parent="android:style/Widget.Material.Spinner">
+        <item name="android:popupElevation">0dp</item>
+        <item name="android:overlapAnchor">false</item>
     </style>
 </resources>

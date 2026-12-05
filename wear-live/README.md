@@ -1,6 +1,10 @@
-# RGB Honeycomb Live for Wear OS
+# rgb honeycomb live for Wear OS
 
 Always-on interactive Wear OS companion app that bypasses the 1-redraw-per-minute ambient watch face limit by keeping the screen awake (`FLAG_KEEP_SCREEN_ON`) with a real-time 30 FPS AGSL hue-rotation shader.
+
+![rgb honeycomb live on a round Wear OS screen](docs/live-clock.png)
+
+Screenshot from version 1.1.1 on a Wear OS emulator. The heart rate reads `--` there because the emulator has no sensor.
 
 ## Controls
 
@@ -19,7 +23,7 @@ adb connect WATCH_IP:DEBUG_PORT
 adb -s WATCH_IP:DEBUG_PORT install -r RGB-Honeycomb-Live-Pixel-Watch-3.apk
 ```
 
-Launch **RGB Honeycomb Live** from your watch's app drawer.
+Launch **rgb honeycomb live** from your watch's app drawer.
 
 ## Build
 

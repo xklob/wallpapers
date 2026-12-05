@@ -2,6 +2,10 @@
 
 Browse [wallpapers.klob.io](https://wallpapers.klob.io/) and download the [PNG or SVG packs](https://github.com/xklob/wallpapers/releases/tag/v1.3.0).
 
+![wallpapers.klob.io with the pattern previews and the wallpaper picker](docs/screenshots/site.png)
+
+Screenshot of the site on 2026-12-05. App screenshots are in the [Android](android-live/README.md) and Wear OS ([watch face](wear-watch/README.md), [live clock](wear-live/README.md), [rgb poly](wear-tesseract/README.md)) READMEs.
+
 RGB Geometry includes a connected Bright Honeycomb, Spaced Hexagons, and Wireframe Cubes. The site previews each pattern in an expandable gallery and filters available sizes by device type, manufacturer, and model.
 
 The flagship index covers 370 named phone and foldable models from 2020 through November 2026. Each named panel has a manufacturer source for its native pixel dimensions. Models can share artwork when their dimensions and frame treatment match. [Device support and display specifications](docs/flagship-support.md)
@@ -17,7 +21,7 @@ The flagship index covers 370 named phone and foldable models from 2020 through 
 - `wear-live/` contains the always-on 30 FPS Wear OS live clock companion app.
 - `wear-tesseract/` contains the standalone Wear OS rave app (`rgb poly`), running Poly's 6-solid morph loop with RGB hue rotation and bass pulse.
 
-Download [rgb geometry live 1.11.0 and the Wear OS apps](https://github.com/xklob/wallpapers/releases/tag/apps-v1.13.0), or view build instructions for [Android Live](android-live/README.md), [Wear OS Watch Face](wear-watch/README.md), [Wear OS Always-On Live](wear-live/README.md), and [rgb poly](wear-tesseract/README.md).
+Download [rgb geometry live 1.12.0 and the Wear OS apps](https://github.com/xklob/wallpapers/releases/tag/apps-v1.14.0), or view build instructions for [Android Live](android-live/README.md), [Wear OS Watch Face](wear-watch/README.md), [Wear OS Always-On Live](wear-live/README.md), and [rgb poly](wear-tesseract/README.md).
 
 ## Build the site locally
 

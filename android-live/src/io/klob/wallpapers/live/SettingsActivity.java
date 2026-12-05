@@ -20,6 +20,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.View;
@@ -63,7 +65,9 @@ public final class SettingsActivity extends Activity {
     private SharedPreferences preferences;
     private AppStyle style;
     private ScrollView scroll;
-    private TextView mark;
+    private FrameLayout root;
+    private TextView title;
+    private AppStyle.Mark mark;
     private ValueAnimator rainbowMotion;
     private int keyProgress;
     private boolean rainbowOn;
@@ -143,13 +147,12 @@ public final class SettingsActivity extends Activity {
         boolean shortWindow = config.screenHeightDp < 480;
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(style.surface);
         LinearLayout column = new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(16), dp(12), dp(16), dp(28));
         scroll.addView(column, new ScrollView.LayoutParams(-1, -2));
 
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(style.surface);
         LinearLayout workspace = new LinearLayout(this);
         workspace.setOrientation(side ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
@@ -159,26 +162,28 @@ public final class SettingsActivity extends Activity {
         root.addView(workspace, new FrameLayout.LayoutParams(available, -1, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
         LinearLayout studio = createStudio(side, shortWindow);
         LinearLayout.LayoutParams studioSize = new LinearLayout.LayoutParams(side ? dp(222) : -1, -2);
-        studioSize.setMargins(dp(12), dp(8), dp(12), dp(4));
+        // Line the pinned panel up with the panels in the column: 16 dp from the screen edge.
+        if (side) studioSize.setMargins(dp(16), dp(12), 0, dp(4));
+        else studioSize.setMargins(dp(16), dp(8), dp(16), dp(4));
         workspace.addView(studio, studioSize);
         workspace.addView(scroll, side ? new LinearLayout.LayoutParams(0, -1, 1)
                 : new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
 
-        LinearLayout brand = new LinearLayout(this);
-        brand.setGravity(Gravity.CENTER_VERTICAL);
-        column.addView(brand, fullWidth(-2, 0));
-        mark = new TextView(this);
-        mark.setText("//");
-        style.text(mark, 26, style.accent, true);
-        mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        brand.addView(mark);
-        TextView title = new TextView(this);
-        title.setText(R.string.app_name);
-        style.text(title, 23, style.text, true);
-        title.setPadding(dp(8), 0, 0, 0);
+        // Screen titles read "name // Screen" with the double slash in the accent color.
+        String name = getString(R.string.app_name);
+        SpannableString heading = new SpannableString(name + " // Settings");
+        mark = new AppStyle.Mark(style.accent);
+        heading.setSpan(mark, name.length() + 1, name.length() + 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        title = new TextView(this);
+        title.setText(heading);
+        title.setContentDescription(name + ", Settings");
+        style.text(title, 22, style.text, true);
+        style.fit(title, 22, 15);
+        title.setMinHeight(dp(40));
+        title.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         title.setAccessibilityHeading(true);
-        brand.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        column.addView(title, fullWidth(-2, 0));
 
         addThemePicker(column, theme);
         addPreviewActions(addPanel(column, "Apply Wallpaper"));
@@ -195,19 +200,19 @@ public final class SettingsActivity extends Activity {
         modelButton.setAllCaps(false);
         modelButton.setOnClickListener(view -> {
             Catalog.Model current = Settings.model(this, preferences, editingScreen);
-            ModelPicker.show(this, Catalog.get(this), current, picked -> {
+            ModelPicker.show(this, style, Catalog.get(this), current, picked -> {
                 preferences.edit().putString(editingScreen.key(Settings.MODEL), picked.id)
                         .remove(editingScreen.key(Settings.SUGGESTED)).apply();
                 refreshAppearance();
             });
         });
-        content.addView(modelButton, fullWidth(ViewGroup.LayoutParams.WRAP_CONTENT, 0));
+        content.addView(modelButton, fullWidth(ViewGroup.LayoutParams.WRAP_CONTENT, 4));
         TextView patternLabel = addText(content, "Pattern", 16);
         patterns = new Spinner(this, Spinner.MODE_DROPDOWN);
         patterns.setId(View.generateViewId());
-        styleSpinner(patterns);
+        style.spinner(patterns);
         patternLabel.setLabelFor(patterns.getId());
-        patterns.setAdapter(wrappingChoices(Settings.PATTERNS));
+        patterns.setAdapter(style.choices(patterns, Settings.PATTERNS));
         patterns.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
                 if (!refreshingAppearance && pos != Settings.pattern(preferences, editingScreen)) {
@@ -217,7 +222,7 @@ public final class SettingsActivity extends Activity {
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
-        content.addView(patterns, fullWidth(-2, 0));
+        content.addView(patterns, fullWidth(-2, 4));
         rotationSlider = addSlider(content, "Rotation", 0, ArtworkTransform.FULL_TURN,
                 Settings.rotation(preferences, editingScreen), degrees -> degrees + "°",
                 degrees -> preferences.edit().putInt(editingScreen.key(Settings.ROTATION), degrees).apply());
@@ -376,7 +381,8 @@ public final class SettingsActivity extends Activity {
         TextView label = new TextView(this);
         label.setText(value);
         style.text(label, size <= 14 ? 13 : 14, style.muted, false);
-        content.addView(label, fullWidth(-2, 4));
+        // A field label (the larger size) sits closer to its own field than to the one above it.
+        content.addView(label, fullWidth(-2, size <= 14 ? 4 : 12));
         return label;
     }
 
@@ -384,7 +390,7 @@ public final class SettingsActivity extends Activity {
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(14), dp(13), dp(14), dp(13));
-        panel.setBackground(style.shape(style.panel, style.line, 10));
+        panel.setBackground(style.box(0, style.line));
         column.addView(panel, fullWidth(-2, 12));
         TextView header = new TextView(this);
         header.setText(name);
@@ -400,13 +406,13 @@ public final class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         TextView label = new TextView(this);
-        label.setText("Theme");
-        style.text(label, 14, style.muted, false);
+        label.setText("Appearance");
+        style.text(label, 15, style.text, false);
         row.addView(label, new LinearLayout.LayoutParams(0, -2, 1));
         for (int mode = 0; mode <= 2; ++mode) {
             final int choice = mode;
             Button icon = style.iconButton(mode, new String[]{"System theme", "Light theme", "Dark theme"}[mode]);
-            icon.setSelected(mode == selected);
+            AppStyle.select(icon, mode == selected);
             if (icon.isSelected()) icon.setForeground(style.icon(mode, style.accent));
             icon.setOnClickListener(button -> {
                 if (selected == choice) return;
@@ -414,48 +420,19 @@ public final class SettingsActivity extends Activity {
                 recreate();
             });
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(48), dp(48));
-            params.leftMargin = dp(6);
+            if (mode > 0) params.setMarginStart(-dp(1));
             row.addView(icon, params);
         }
         column.addView(row, fullWidth(-2, 6));
     }
 
-    private void styleSpinner(Spinner spinner) {
-        android.graphics.drawable.Drawable bg = spinner.getBackground();
-        if (bg != null) bg.mutate().setTint(style.muted);
-        spinner.setMinimumHeight(dp(48));
-        spinner.setPaddingRelative(dp(8), dp(4), dp(28), dp(4));
-        spinner.setPopupBackgroundDrawable(style.shape(style.panel, style.line, 8));
-    }
-
-    private <T> ArrayAdapter<T> wrappingChoices(T[] items) {
-        ArrayAdapter<T> adapter = new ArrayAdapter<T>(this, android.R.layout.simple_spinner_item, items) {
-            private View wrap(View row) {
-                TextView text = (TextView) row;
-                text.setSingleLine(false);
-                text.setMaxLines(Integer.MAX_VALUE);
-                text.setEllipsize(null);
-                text.setMinimumHeight(dp(48));
-                return text;
-            }
-            @Override public View getView(int position, View convertView, ViewGroup parent) {
-                return wrap(super.getView(position, convertView, parent));
-            }
-            @Override public View getDropDownView(int position, View convertView, ViewGroup parent) {
-                return wrap(super.getDropDownView(position, convertView, parent));
-            }
-        };
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        return adapter;
-    }
-
     private void addChoice(LinearLayout panel, String title, String key, int selected, String[] options) {
-        TextView label = addText(panel, title, 14);
+        TextView label = addText(panel, title, 16);
         Spinner spinner = new Spinner(this, Spinner.MODE_DROPDOWN);
         spinner.setId(View.generateViewId());
         label.setLabelFor(spinner.getId());
-        spinner.setAdapter(wrappingChoices(options));
-        styleSpinner(spinner);
+        spinner.setAdapter(style.choices(spinner, options));
+        style.spinner(spinner);
         spinner.setSelection(selected);
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View row, int position, long id) {
@@ -463,7 +440,7 @@ public final class SettingsActivity extends Activity {
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
-        panel.addView(spinner, fullWidth(-2, 0));
+        panel.addView(spinner, fullWidth(-2, 4));
     }
 
     private void addVersionLabel(LinearLayout column) {
@@ -510,8 +487,9 @@ public final class SettingsActivity extends Activity {
         }
         if (rainbowMotion != null) rainbowMotion.cancel();
         if (!rainbowOn) {
-            scroll.setBackgroundColor(style.surface);
-            mark.setScaleX(1);
+            root.setBackgroundColor(style.surface);
+            mark.stretch = 1;
+            title.invalidate();
             return;
         }
         tintRainbow(0);
@@ -533,9 +511,12 @@ public final class SettingsActivity extends Activity {
     }
 
     private void tintRainbow(float hue) {
-        boolean dark = style.surface == 0xff101010;
-        scroll.setBackgroundColor(Color.HSVToColor(new float[]{hue, dark ? .55f : .22f, dark ? .29f : .98f}));
-        if (ValueAnimator.areAnimatorsEnabled()) mark.setScaleX(1 + .10f * (float)Math.sin(Math.toRadians(hue)));
+        boolean dark = !style.light;
+        root.setBackgroundColor(Color.HSVToColor(new float[]{hue, dark ? .55f : .22f, dark ? .29f : .98f}));
+        if (ValueAnimator.areAnimatorsEnabled()) {
+            mark.stretch = 1 + .10f * (float) Math.sin(Math.toRadians(hue));
+            title.invalidate();
+        }
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -565,14 +546,14 @@ public final class SettingsActivity extends Activity {
         studio.setOrientation(side ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         studio.setGravity(Gravity.TOP);
         studio.setPadding(dp(10), dp(10), dp(10), dp(10));
-        studio.setBackground(style.shape(style.panel, style.line, 10));
+        studio.setBackground(style.box(0, style.line));
 
         compactWidth = dp(side ? 192 : 82);
         compactHeight = dp(side ? 132 : shortWindow ? 64 : 100);
         previewTile = new LinearLayout(this);
         previewTile.setOrientation(LinearLayout.VERTICAL);
         previewTile.setGravity(Gravity.CENTER);
-        previewTile.setBackground(style.shape(style.surface, style.line, 8));
+        previewTile.setBackground(style.control());
         previewTile.setFocusable(true);
         previewTile.setOnClickListener(view -> showExpandedPreview());
         compactStage = new FrameLayout(this);
@@ -607,7 +588,7 @@ public final class SettingsActivity extends Activity {
                 refreshAppearance();
             });
             LinearLayout.LayoutParams tab = new LinearLayout.LayoutParams(0, -1, 1);
-            if (screen == WallpaperScreen.LOCK) tab.setMarginStart(dp(6));
+            if (screen == WallpaperScreen.LOCK) tab.setMarginStart(-dp(1));
             tabs.addView(button, tab);
             screenButtons.put(screen, button);
         }
@@ -631,7 +612,7 @@ public final class SettingsActivity extends Activity {
     private void refreshActions() {
         String screen = shortName(editingScreen);
         for (Map.Entry<WallpaperScreen, Button> entry : screenButtons.entrySet()) {
-            entry.getValue().setSelected(entry.getKey() == editingScreen);
+            AppStyle.select(entry.getValue(), entry.getKey() == editingScreen);
         }
         previewTile.setContentDescription("Enlarge " + editingScreen + " wallpaper preview");
         liveButton.setText("Preview " + screen + " live");
@@ -679,8 +660,9 @@ public final class SettingsActivity extends Activity {
         stage.setPadding(dp(10), dp(8), dp(10), dp(8));
         stage.addView(preview, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
         preview.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-        expandedDialog = new AlertDialog.Builder(this).setTitle(editingScreen + " preview")
-                .setView(stage).setPositiveButton("Done", null).create();
+        expandedDialog = new AlertDialog.Builder(this)
+                .setCustomTitle(style.dialogTitle(shortName(editingScreen) + " Screen Preview"))
+                .setView(stage).setNegativeButton("Close", null).create();
         expandedDialog.setOnDismissListener(dialog -> {
             preview.setActive(false);
             expandedDialog = null;
@@ -692,9 +674,7 @@ public final class SettingsActivity extends Activity {
         });
         resizePreview(previewModel());
         expandedDialog.show();
-        if (expandedDialog.getWindow() != null) {
-            expandedDialog.getWindow().setBackgroundDrawable(style.shape(style.panel, style.line, 10));
-        }
+        style.dialog(expandedDialog);
         preview.setActive(true);
     }
 
@@ -764,7 +744,7 @@ public final class SettingsActivity extends Activity {
 
     private void addAudioSync(LinearLayout content) {
         audioSync = new Switch(this);
-        audioSync.setText("Audio Sync");
+        audioSync.setText("Audio sync");
         style.setupSwitch(audioSync);
         audioSync.setChecked(Settings.audioSync(preferences) && OutputAudio.hasPermission(this));
         audioSync.setOnCheckedChangeListener((button, enabled) -> {
@@ -787,12 +767,9 @@ public final class SettingsActivity extends Activity {
         TextView sourceLabel = addText(content, "Audio source", 16);
         audioSource = new Spinner(this, Spinner.MODE_DROPDOWN);
         audioSource.setId(View.generateViewId());
-        styleSpinner(audioSource);
+        style.spinner(audioSource);
         sourceLabel.setLabelFor(audioSource.getId());
-        ArrayAdapter<AudioSource> sources = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item,
-                AudioSource.values());
-        sources.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        audioSource.setAdapter(sources);
+        audioSource.setAdapter(style.choices(audioSource, AudioSource.values()));
         audioSource.setSelection(Settings.audioSource(preferences).ordinal());
         audioSource.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -801,7 +778,7 @@ public final class SettingsActivity extends Activity {
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
-        content.addView(audioSource, fullWidth(-2, 0));
+        content.addView(audioSource, fullWidth(-2, 4));
 
         microphoneControl = style.button(false);
         microphoneControl.setAllCaps(false);
@@ -846,7 +823,7 @@ public final class SettingsActivity extends Activity {
         if (!control.contentEquals(microphoneControl.getText())) microphoneControl.setText(control);
         String message;
         if (!audioSync.isChecked()) {
-            message = "Audio Sync requires Android’s microphone permission for either audio source.";
+            message = "Audio sync requires Android’s microphone permission for either audio source.";
         } else if (!audioSync.isEnabled()) {
             message = "Turn on Animate colors to react to audio.";
         } else if (source == AudioSource.AUTO) {
@@ -870,9 +847,9 @@ public final class SettingsActivity extends Activity {
     }
 
     private String automaticAudioStatus(boolean microphoneRunning) {
-        if (AutoAudio.INSTANCE.isDevicePlaying()) return "Auto · Device audio";
-        if (AutoAudio.INSTANCE.isUsingMicrophone()) return "Auto · Microphone";
-        if (microphoneRunning) return "Auto · Waiting for a playback pause";
+        if (AutoAudio.INSTANCE.isDevicePlaying()) return "Auto // Device audio";
+        if (AutoAudio.INSTANCE.isUsingMicrophone()) return "Auto // Microphone";
+        if (microphoneRunning) return "Auto // Waiting for a playback pause";
         if (MicrophoneAudioService.failed()) return "Microphone unavailable. Try starting it again.";
         return "Start microphone fallback to react when device playback pauses.";
     }
@@ -896,12 +873,9 @@ public final class SettingsActivity extends Activity {
         TextView effectLabel = addText(panel, "Effect", 16);
         Spinner effects = new Spinner(this, Spinner.MODE_DROPDOWN);
         effects.setId(View.generateViewId());
-        styleSpinner(effects);
+        style.spinner(effects);
         effectLabel.setLabelFor(effects.getId());
-        ArrayAdapter<AudioEffect> choices = new ArrayAdapter<>(this,
-                android.R.layout.simple_spinner_item, AudioEffect.values());
-        choices.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        effects.setAdapter(choices);
+        effects.setAdapter(style.choices(effects, AudioEffect.values()));
         effects.setSelection(Settings.audioEffect(preferences).ordinal());
         effects.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -910,7 +884,7 @@ public final class SettingsActivity extends Activity {
             }
             @Override public void onNothingSelected(AdapterView<?> parent) {}
         });
-        panel.addView(effects, fullWidth(-2, 0));
+        panel.addView(effects, fullWidth(-2, 4));
 
         SeekBar intensity = addAudioSlider(panel, "Intensity", Settings.AUDIO_INTENSITY, Settings.DEFAULT_INTENSITY);
         SeekBar smoothness = addAudioSlider(panel, "Smoothness", Settings.AUDIO_SMOOTHNESS, Settings.DEFAULT_SMOOTHNESS);
@@ -980,6 +954,8 @@ public final class SettingsActivity extends Activity {
         TextView label = addText(content, title + " // " + formatValue.apply(value), 16);
         label.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         SeekBar slider = new SeekBar(this);
+        style.slider(slider);
+        slider.setPadding(dp(10), 0, dp(10), 0);
         slider.setContentDescription(title);
         slider.setMin(min);
         slider.setMax(max);
