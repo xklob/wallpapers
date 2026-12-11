@@ -1,6 +1,6 @@
 # rgb poly // Wear OS
 
-**rgb poly 1.2.1** animates six solids on the beat. It works on the watch alone. The optional [phone controls](../android-live/README.md#rgb-poly--wear-os) show the watch's readings and let you edit its settings.
+**rgb poly 1.2.2** animates six solids on the beat. It works on the watch alone. The optional [phone controls](../android-live/README.md#rgb-poly--wear-os) can open rgb poly, change its settings and show live beat readings.
 
 | Pure | Interval feedback |
 | --- | --- |
@@ -40,7 +40,7 @@ The default is one solid per beat. Eight beats span two measures in 4/4, counted
 
 ## Install
 
-Download the [apps release](https://github.com/xklob/wallpapers/releases/tag/apps-v1.15.1). With an already paired wireless debugging session, run the following against the **watch**. The link APK is optional for standalone use.
+Download the [apps release](https://github.com/xklob/wallpapers/releases/tag/apps-v1.15.2). With an already paired wireless debugging session, run the following against the **watch**. The link APK is optional for standalone use.
 
 ```sh
 adb connect WATCH_IP:DEBUG_PORT
@@ -48,7 +48,7 @@ adb -s WATCH_IP:DEBUG_PORT install -r RGB-Poly-Pixel-Watch-3.apk
 adb -s WATCH_IP:DEBUG_PORT install -r RGB-Poly-Link-Wear-OS.apk
 ```
 
-Open **rgb poly** once on the watch to activate the link. The link has no launcher icon. Install **rgb geometry live 1.13.1** on the phone to use **Watch settings**. The existing rgb poly package ID and APK filename are unchanged.
+Open **rgb poly** once on the watch to activate the link. The link has no launcher icon. Install **rgb geometry live 1.13.2** on the phone to use **Watch settings**. Use **Open on watch** to launch rgb poly with its saved settings or **Apply & open** to save changes first. The phone checks the settings on the paired watch before opening the app. The launch link carries no settings or audio. The existing rgb poly package ID and APK filename are unchanged.
 
 ## Build And Test
 

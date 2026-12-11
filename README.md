@@ -24,7 +24,7 @@ The flagship index covers 370 named phone and foldable models from 2020 through 
 
 ![rgb poly on a round Wear OS emulator with interval and tempo feedback](wear-tesseract/docs/interval.png)
 
-Download [rgb geometry live 1.13.1, rgb poly 1.2.1 and the Wear OS apps](https://github.com/xklob/wallpapers/releases/tag/apps-v1.15.1), or view build instructions for [Android Live](android-live/README.md), [Wear OS Watch Face](wear-watch/README.md), [Wear OS Always-On Live](wear-live/README.md), and [rgb poly](wear-tesseract/README.md).
+Download [rgb geometry live 1.13.2, rgb poly 1.2.2 and the Wear OS apps](https://github.com/xklob/wallpapers/releases/tag/apps-v1.15.2), or view build instructions for [Android Live](android-live/README.md), [Wear OS Watch Face](wear-watch/README.md), [Wear OS Always-On Live](wear-live/README.md), and [rgb poly](wear-tesseract/README.md).
 
 ## Build the site locally
 

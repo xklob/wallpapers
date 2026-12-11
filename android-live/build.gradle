@@ -11,8 +11,8 @@ android {
         applicationId 'io.klob.wallpapers.catalog'
         minSdk 33
         targetSdk 34
-        versionCode 23
-        versionName '1.13.1'
+        versionCode 24
+        versionName '1.13.2'
     }
     buildFeatures { compose true }
     compileOptions {
@@ -27,6 +27,7 @@ android {
         }
     }
     sourceSets {
+        test { java.srcDirs = ["tests/unit"] }
         main {
             manifest.srcFile 'AndroidManifest.xml'
             java.srcDirs = ['src', '../shared-poly/src']
@@ -42,11 +43,14 @@ android {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     implementation files(System.getenv('ANDROIDSVG_JAR') ?: 'build/androidsvg-1.4.jar')
     implementation platform('androidx.compose:compose-bom:2026.06.01')
     implementation 'androidx.activity:activity-compose:1.12.4'
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.10.0'
     implementation 'com.google.android.gms:play-services-wearable:20.0.1'
+    implementation 'androidx.wear:wear-remote-interactions:1.2.0'
+    implementation 'androidx.concurrent:concurrent-futures-ktx:1.2.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2'
 }

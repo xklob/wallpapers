@@ -17,10 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,10 +36,11 @@ import kotlin.math.roundToInt
 
 @Composable
 internal fun PolyScreen(
-    watch: Watch?, connection: String, result: String, saving: Boolean,
-    onClose: () -> Unit, onApply: (Change) -> Unit
+    watch: Watch?, connection: String, result: WatchNotice?, progress: String?,
+    onClose: () -> Unit, onApply: (WatchCommand) -> Unit
 ) {
     val colors = KlobTheme.colors
+    val saving = progress != null
     val status = watch?.status
     // Only restart the draft on a real configuration change, never on a BPM update.
     var draft by remember(watch?.id, status?.settings) { mutableStateOf(status?.settings) }
@@ -60,9 +63,6 @@ internal fun PolyScreen(
                 } else {
                     Copy(watch.name + " // Connected", colors.accent)
                     Readings(status)
-                }
-                if (result.isNotEmpty() && !dirty) {
-                    Copy(result, if (result.startsWith("Saved")) colors.accent else colors.warning)
                 }
             }
             if (selected != null) {
@@ -110,24 +110,53 @@ internal fun PolyScreen(
             }
         }
         HorizontalDivider(color = colors.line)
-        Row(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(16.dp, 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(onClick = onClose, enabled = !saving, shape = KlobShape,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                border = BorderStroke(1.dp, colors.edge),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text)) {
-                Text(if (dirty) "Cancel" else "Back")
+        if (result != null && (!dirty || result != WatchNotice.SAVED)) {
+            Text(result.text, Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(16.dp, 6.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+                color = if (result == WatchNotice.SAVED) colors.accent else colors.error,
+                fontSize = 14.sp, lineHeight = 20.sp)
+        }
+        val action = if (watch != null && selected != null) WatchCommand(watch, selected) else null
+        WatchActions(action, progress, onClose, onApply)
+    }
+}
+
+@Composable
+private fun WatchActions(
+    action: WatchCommand?, progress: String?, onClose: () -> Unit, onApply: (WatchCommand) -> Unit
+) {
+    val colors = KlobTheme.colors
+    val enabled = action?.enabled == true && progress == null
+    val secondary: @Composable (Modifier) -> Unit = { modifier ->
+        OutlinedButton(onClick = onClose, enabled = progress == null, shape = KlobShape,
+            modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(8.dp),
+            border = BorderStroke(1.dp, colors.edge),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.text)) {
+            Text(if (action?.save == true) "Cancel" else "Back")
+        }
+    }
+    val primary: @Composable (Modifier) -> Unit = { modifier ->
+        if (action != null) {
+            Button(onClick = { onApply(action) }, enabled = enabled, shape = KlobShape,
+                modifier = modifier.heightIn(min = 48.dp), contentPadding = PaddingValues(8.dp),
+                border = BorderStroke(1.dp, if (enabled) colors.accent else colors.edge),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.brandGreen,
+                    contentColor = colors.onBrandGreen, disabledContentColor = colors.muted,
+                    disabledContainerColor = colors.hover)) {
+                Text(progress ?: action.label, textAlign = TextAlign.Center)
             }
-            if (selected != null && watch != null) {
-                Button(onClick = { onApply(Change(watch, selected)) }, enabled = dirty && !saving,
-                    shape = KlobShape, modifier = Modifier.weight(1.3f).heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(8.dp),
-                    border = BorderStroke(1.dp, if (dirty) colors.accent else colors.edge),
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.brandGreen,
-                        contentColor = colors.onBrandGreen, disabledContentColor = colors.muted,
-                        disabledContainerColor = colors.hover)) {
-                    Text(if (saving) "SAVING…" else "APPLY TO WATCH")
-                }
+        }
+    }
+    BoxWithConstraints(Modifier.widthIn(max = 600.dp).fillMaxWidth().padding(16.dp, 10.dp)) {
+        if (maxWidth < 260.dp * LocalDensity.current.fontScale) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                primary(Modifier.fillMaxWidth())
+                secondary(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                secondary(Modifier.weight(1f).fillMaxHeight())
+                primary(Modifier.weight(1.55f).fillMaxHeight())
             }
         }
     }
@@ -139,7 +168,7 @@ private fun tempo(bpm: Double) = String.format(Locale.US, "%.1f BPM", bpm)
 private fun Readings(status: Status) {
     val colors = KlobTheme.colors
     if (status.mic == Mic.IDLE) {
-        Copy("Open rgb poly on your watch to see live readings.")
+        Copy("rgb poly is closed on the watch.")
         return
     }
     val evidence = status.evidence

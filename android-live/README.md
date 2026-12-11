@@ -6,7 +6,7 @@ The Android 13+ app includes **Mandelbrot Zoom** and the three RGB patterns from
 | --- | --- |
 | ![rgb geometry live settings in the light theme](docs/settings-light.png) | ![rgb geometry live settings in the dark theme](docs/settings-dark.png) |
 
-Screenshots are from version 1.13.1 on an Android 16 emulator.
+Wallpaper settings screenshots are from version 1.13.1 on an Android 16 emulator.
 
 **Mandelbrot Zoom** starts on the full black silhouette with a cobalt field and luminous edges, then dives into a real miniature Mandelbrot set. At 1×, the zoom loops every 32 seconds. It offers 0.25× to 4× speed and 15, 30, or 60 fps caps. Actual frame rate depends on the device. Mandelbrot offers **Balanced** half-resolution textures, **High** full-resolution textures, and **Ultra** full-resolution textures with four-sample antialiasing. The outlines stay in place as you zoom. The regular wallpaper button saves a still view.
 
@@ -23,13 +23,23 @@ The live wallpaper fits the artwork to its surface and animates only while visib
 
 Install [rgb poly and rgb poly link](../wear-tesseract/README.md#install) on the paired watch. Open rgb poly once. On your phone, scroll below **Color & Audio** to **rgb poly // Wear OS** and tap **Watch settings**.
 
+| Saved settings | Pending changes |
+| --- | --- |
+| ![Open on watch with the saved settings](docs/poly-open.png) | ![Apply and open with a new interval](docs/poly-apply.png) |
+
+Choose Pure, Clock or Dim and select one interval across the two rows. Back or Cancel discards edits.
+
+- **Open on watch** launches rgb poly with its current settings.
+- **Apply & open** saves changes first. The phone waits for the selected watch to confirm them before launching. If the settings changed on the watch, review the new values and try again.
+- **Apply to watch** updates an already open app without interrupting it.
+
+The phone checks that rgb poly opened. If a launch fails after a save, the watch keeps the new settings. Tap **Open on watch** to retry. For live readings, turn on the watch microphone and allow access on the watch.
+
 | First lock in progress | Checking a new tempo |
 | --- | --- |
 | ![Two of four hits toward a 155 BPM lock in the light theme](docs/poly-light.png) | ![Holding 155 BPM while checking 168 BPM in the dark theme](docs/poly-dark.png) |
 
-The watch controls above are from version 1.13.1 on an Android 16 emulator with simulated readings in a separate test APK.
-
-Choose Pure, Clock or Dim and select one interval across the two rows. Tap **Apply to watch** to save. Back or Cancel discards edits. The watch confirms changes and keeps them across launches. Settings can be changed while rgb poly is closed. To see live readings, open it on the watch, swipe up to enable listening and allow microphone access.
+Watch control screenshots use version 1.13.2 on an Android 16 emulator with simulated readings in a separate test APK.
 
 **Morph tempo** is the BPM driving the shapes. **Live** follows the beat. **Held** counts down the remaining time on the last reliable tempo. After 30 seconds without a lock, the watch returns to **Default** at 120 BPM. **Last lock** keeps the previous reading visible for that session.
 

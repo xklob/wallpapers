@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="io.klob.wallpapers.watch.tesseract"
-    android:versionCode="4" android:versionName="1.2.1">
+    android:versionCode="5" android:versionName="1.2.2">
     <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36" />
     <uses-feature android:name="android.hardware.type.watch" android:required="true" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -25,6 +25,14 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Open only. Settings are still exchanged through the signed watch link. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="io.klob.wallpapers.watch.tesseract"
+                    android:host="rgb-poly" android:path="/open" />
             </intent-filter>
         </activity>
     </application>

@@ -24,8 +24,10 @@ class PolyPreviewActivity : ComponentActivity() {
         setContent {
             KlobTheme(fontFamily = font) {
                 var config by remember { mutableStateOf(initial) }
-                var result by remember { mutableStateOf("") }
+                var closed by remember { mutableStateOf(intent.getBooleanExtra("closed", false)) }
+                var result by remember { mutableStateOf<WatchNotice?>(null) }
                 val status = when {
+                    closed -> Status(config, Source.DEFAULT, Mic.IDLE, 120.0, -1)
                     !config.listen -> Status(config, Source.HELD, Mic.OFF, 155.0, -1,
                         Evidence(Target.LOCK, 55, 0, 4, 24, 0.0, 155.0))
                     silent -> Status(config, Source.DEFAULT, Mic.LISTENING, 120.0, -1,
@@ -38,9 +40,10 @@ class PolyPreviewActivity : ComponentActivity() {
                         Evidence(Target.LOCK, 55, if (confidence >= 55) 2 else 0, 4, 0, 155.0, 0.0))
                 }
                 PolyScreen(Watch("fixture", "Wear OS emulator", Status.decode(status.encode())),
-                    "", result, false, { finish() }) { change ->
-                    config = Poly.apply(Poly.change(change.watch.status.settings, change.desired), config)
-                    result = "Saved on watch"
+                    "", result, null, { finish() }) { change ->
+                    config = Poly.apply(change.request(), config)
+                    if (change.open && config == change.desired) closed = false
+                    result = if (change.save) WatchNotice.SAVED else null
                 }
             }
         }
