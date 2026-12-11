@@ -1,6 +1,7 @@
 package io.klob.wallpapers.poly;
 
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.Objects;
 
 /** Wire format shared by the watch renderer, its local link and the phone. Enum order is part of v1. */
@@ -72,6 +73,14 @@ public final class Poly {
         }
     }
 
+    // The installed link forwards zero or six bytes. Reserve the all-zero no-op
+    // compare-and-set for detailed reads. Older renderers safely return eight bytes.
+    public static byte[] readDetails() { return new byte[6]; }
+
+    public static boolean wantsDetails(byte[] request) {
+        return Arrays.equals(request, readDetails());
+    }
+
     /** Empty request reads. A write compares all saved choices before changing any of them. */
     public static byte[] change(Settings expected, Settings desired) {
         ByteBuffer out = ByteBuffer.allocate(6);
@@ -81,12 +90,54 @@ public final class Poly {
     }
 
     public static Settings apply(byte[] request, Settings saved) {
-        if (request.length == 0) return saved;
+        if (request.length == 0 || wantsDetails(request)) return saved;
         if (request.length != 6) throw new IllegalArgumentException("Invalid request");
         ByteBuffer in = ByteBuffer.wrap(request);
         Settings expected = Settings.read(in);
         Settings desired = Settings.read(in);
         return expected.equals(saved) ? desired : saved;
+    }
+
+    public enum Target { LOCK, KEEP, SWITCH }
+
+    /** Evidence is supplied by the detector so the UI always uses its actual decision criteria. */
+    public static final class Evidence {
+        public final Target target;
+        public final int threshold, hits, required, holdSeconds;
+        /** Zero means no such tempo yet. */
+        public final double candidateBpm, lastBpm;
+
+        public Evidence(Target target, int threshold, int hits, int required, int holdSeconds,
+                double candidateBpm, double lastBpm) {
+            this.target = Objects.requireNonNull(target);
+            this.threshold = threshold;
+            this.hits = hits;
+            this.required = required;
+            this.holdSeconds = holdSeconds;
+            this.candidateBpm = candidateBpm;
+            this.lastBpm = lastBpm;
+        }
+
+        private void put(ByteBuffer out) {
+            out.put((byte) target.ordinal()).put((byte) threshold).put((byte) hits)
+                    .put((byte) required).put((byte) holdSeconds)
+                    .putShort((short) Math.round(candidateBpm * 10)).putShort((short) Math.round(lastBpm * 10));
+        }
+
+        private static Evidence read(ByteBuffer in) {
+            Evidence e = new Evidence(value(Target.values(), in), in.get(), in.get(), in.get(), in.get(),
+                    in.getShort() / 10.0, in.getShort() / 10.0);
+            if (e.threshold < 1 || e.threshold > 100 || e.hits < 0 || e.hits > e.required
+                    || e.required > 16 || (e.target == Target.KEEP) != (e.required == 0)
+                    || e.holdSeconds < 0 || !validTempo(e.candidateBpm) || !validTempo(e.lastBpm)) {
+                throw new IllegalArgumentException("Invalid beat evidence");
+            }
+            return e;
+        }
+
+        private static boolean validTempo(double bpm) {
+            return bpm == 0 || (bpm >= 60 && bpm <= 210);
+        }
     }
 
     public static final class Status {
@@ -97,7 +148,14 @@ public final class Poly {
         /** -1 means no reading. */
         public final int confidence;
 
+        public final Evidence evidence;
+
         public Status(Settings settings, Source source, Mic mic, double bpm, int confidence) {
+            this(settings, source, mic, bpm, confidence, null);
+        }
+
+        public Status(Settings settings, Source source, Mic mic, double bpm, int confidence, Evidence evidence) {
+            this.evidence = evidence;
             this.settings = settings;
             this.source = source;
             this.mic = mic;
@@ -106,17 +164,20 @@ public final class Poly {
         }
 
         public byte[] encode() {
-            ByteBuffer out = ByteBuffer.allocate(8);
+            ByteBuffer out = ByteBuffer.allocate(evidence == null ? 8 : 17);
             settings.put(out);
-            return out.put((byte) source.ordinal()).put((byte) mic.ordinal())
-                    .putShort((short) Math.round(bpm * 10)).put((byte) confidence).array();
+            out.put((byte) source.ordinal()).put((byte) mic.ordinal())
+                    .putShort((short) Math.round(bpm * 10)).put((byte) confidence);
+            if (evidence != null) evidence.put(out);
+            return out.array();
         }
 
         public static Status decode(byte[] bytes) {
-            if (bytes.length != 8) throw new IllegalArgumentException("Invalid reply");
+            if (bytes.length != 8 && bytes.length != 17) throw new IllegalArgumentException("Invalid reply");
             ByteBuffer in = ByteBuffer.wrap(bytes);
             Status status = new Status(Settings.read(in), value(Source.values(), in),
-                    value(Mic.values(), in), in.getShort() / 10.0, in.get());
+                    value(Mic.values(), in), in.getShort() / 10.0, in.get(),
+                    in.hasRemaining() ? Evidence.read(in) : null);
             if (status.bpm < 60 || status.bpm > 210 || status.confidence < -1
                     || status.confidence > 100) throw new IllegalArgumentException("Invalid reading");
             return status;

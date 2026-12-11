@@ -175,7 +175,8 @@ public final class TesseractActivity extends Activity implements SensorEventList
                 : active.micTracker.failed() ? Mic.UNAVAILABLE
                 : active.micTracker.recording() ? Mic.LISTENING : Mic.STARTING;
         synchronized (clock) {
-            return new Status(next, clock.source(now), mic, 60_000 / clock.periodMs(now), clock.confidence(now));
+            return new Status(next, clock.source(now), mic, 60_000 / clock.periodMs(now), clock.confidence(now),
+                    Poly.wantsDetails(request) ? clock.evidence(now) : null);
         }
     }
 

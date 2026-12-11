@@ -1,6 +1,7 @@
 package io.klob.wallpapers.live
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -13,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.SpanStyle
@@ -24,8 +27,10 @@ import androidx.compose.ui.unit.sp
 import io.klob.design.KlobShape
 import io.klob.design.KlobTheme
 import io.klob.wallpapers.poly.Poly.*
+import io.klob.wallpapers.poly.Poly.Target
 import io.klob.wallpapers.poly.Poly.Settings as PolySettings
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 internal fun PolyScreen(
@@ -95,7 +100,9 @@ internal fun PolyScreen(
             Panel {
                 Heading("How It Works")
                 Copy("The watch listens for bass hits while rgb poly is open. Only settings and beat readings reach the phone.")
-                Copy("Confidence shows how regularly the hits line up. If the beat drops out, the watch holds the last reliable tempo for 30 seconds, then uses 120 BPM.")
+                Copy("Morph tempo drives the shapes. The line marks the confidence needed for each hit to count. The squares fill as hits line up with a candidate tempo.")
+                Copy("Four matching hits at 55% or higher lock the beat. It takes 48% to keep it. A steady tempo carries more weight over time. Switching takes 8 to 11 matching hits at 65% or higher.")
+                Copy("When the beat drops out, the watch holds the last reliable tempo for 30 seconds, then uses 120 BPM. Last lock stays visible for this session.")
                 Copy("Choose 8 beats for two bars of 4/4. Choose 2×, 3× or 4× for multiple changes per beat. Bass pulse adds a synchronized thump and glow.")
                 Heading("Watch Gestures")
                 Copy("Tap to switch between Pure, Clock and Dim. Double tap to change the morph interval. Hold to toggle bass pulse.")
@@ -126,39 +133,119 @@ internal fun PolyScreen(
     }
 }
 
+private fun tempo(bpm: Double) = String.format(Locale.US, "%.1f BPM", bpm)
+
 @Composable
 private fun Readings(status: Status) {
     val colors = KlobTheme.colors
-    val live = status.source == Source.LIVE
-    val idle = status.mic == Mic.IDLE
-    val bpm = String.format(Locale.US, "%.1f BPM", status.bpm)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Bottom) {
-        Column(Modifier.weight(1.3f)) {
-            Copy("Detected tempo")
-            Reading(if (live) bpm else null)
+    if (status.mic == Mic.IDLE) {
+        Copy("Open rgb poly on your watch to see live readings.")
+        return
+    }
+    val evidence = status.evidence
+    val listening = status.mic == Mic.LISTENING
+    val confidence = status.confidence
+    val source = when (status.source) {
+        Source.LIVE -> "Live"
+        Source.HELD -> if (evidence == null) "Held" else "Held // ${evidence.holdSeconds} s left"
+        else -> "Default"
+    }
+    val goal = when (evidence?.target) {
+        Target.KEEP -> "Keep"
+        Target.SWITCH -> "Switch"
+        else -> "Lock"
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1.15f)) {
+            Copy("Morph tempo")
+            Reading(tempo(status.bpm))
+            Copy(source, when (status.source) {
+                Source.LIVE -> colors.accent
+                Source.HELD -> colors.warning
+                else -> colors.muted
+            })
         }
-        Column(Modifier.weight(1f)) {
-            Copy("Confidence")
-            Reading(if (status.confidence >= 0) "${status.confidence}%" else null)
+        if (listening) {
+            Column(Modifier.weight(1f)) {
+                Copy("Confidence")
+                Reading(if (confidence >= 0) "$confidence%" else null)
+                if (evidence != null) Copy("$goal at ${evidence.threshold}%")
+            }
         }
     }
-    if (!idle && !live) Copy("Morph tempo // $bpm " +
-            if (status.source == Source.HELD) "(held)" else "(default)")
+    if (listening && evidence != null) {
+        ConfidenceBar(confidence, evidence.threshold, goal)
+        if (evidence.required > 0) {
+            val candidate = when {
+                evidence.candidateBpm > 0 -> "Candidate // ${tempo(evidence.candidateBpm)}"
+                status.source == Source.DEFAULT && evidence.lastBpm > 0 -> "Last lock // ${tempo(evidence.lastBpm)}"
+                else -> "Listening for a steady beat…"
+            }
+            Copy(candidate, if (evidence.candidateBpm > 0) colors.text else colors.muted)
+            HitProgress(evidence.hits, evidence.required)
+        } else {
+            Copy(if (confidence >= evidence.threshold) "Beat locked" else "Waiting for the next beat", colors.text)
+            val interval = 60_000 * status.settings.rate.beats / status.bpm
+            Copy("Morph interval // ${interval.roundToInt()} ms")
+        }
+    }
+    if (status.source == Source.DEFAULT && evidence != null && evidence.lastBpm > 0 &&
+        (!listening || evidence.candidateBpm > 0)) {
+        Copy("Last lock // ${tempo(evidence.lastBpm)}")
+    }
     val mic = when (status.mic) {
-        Mic.IDLE -> "Open rgb poly on your watch to see live readings."
         Mic.OFF -> "Watch microphone off"
         Mic.PERMISSION -> "Swipe up in rgb poly and allow microphone access."
         Mic.STARTING -> "Starting watch microphone…"
-        Mic.LISTENING -> if (live) "Watch microphone // Beat locked" else "Listening for a steady beat…"
-        else -> "Microphone unavailable. Reopen rgb poly on the watch."
+        Mic.UNAVAILABLE -> "Microphone unavailable. Reopen rgb poly on the watch."
+        Mic.LISTENING -> if (evidence == null) "Update rgb poly for detailed beat readings." else null
+        else -> null
     }
-    Copy(mic, if (status.mic == Mic.UNAVAILABLE || status.mic == Mic.PERMISSION) colors.warning else colors.muted)
+    if (mic != null) Copy(mic,
+        if (status.mic == Mic.UNAVAILABLE || status.mic == Mic.PERMISSION) colors.warning else colors.muted)
+}
+
+@Composable
+private fun ConfidenceBar(confidence: Int, threshold: Int, goal: String) {
+    val colors = KlobTheme.colors
+    Canvas(Modifier.fillMaxWidth().height(18.dp).semantics {
+        contentDescription = "Beat confidence. $goal at $threshold percent."
+        if (confidence >= 0) progressBarRangeInfo = ProgressBarRangeInfo(confidence.toFloat(), 0f..100f)
+        else stateDescription = "Waiting for a reading"
+    }) {
+        val top = 5.dp.toPx()
+        val height = size.height - 2 * top
+        drawRect(colors.edge, Offset(0f, top), Size(size.width, height))
+        val border = 1.dp.toPx()
+        drawRect(colors.hover, Offset(border, top + border), Size(size.width - 2 * border, height - 2 * border))
+        if (confidence > 0) drawRect(if (confidence >= threshold) colors.accent else colors.muted,
+            Offset(0f, top), Size(size.width * confidence / 100f, height))
+        val x = size.width * threshold / 100f
+        val end = Offset(x, size.height)
+        drawLine(colors.surface, Offset(x, 0f), end, 4.dp.toPx())
+        drawLine(colors.text, Offset(x, 0f), end, 2.dp.toPx())
+    }
+}
+
+@Composable
+private fun HitProgress(hits: Int, required: Int) {
+    val colors = KlobTheme.colors
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        Copy("$hits of $required hits")
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            repeat(required) { index ->
+                Box(Modifier.size(8.dp).then(if (index < hits) Modifier.background(colors.accent)
+                    else Modifier.border(1.dp, colors.edge)))
+            }
+        }
+    }
 }
 
 @Composable
 private fun Reading(value: String?) {
     Text(value ?: "–", color = if (value == null) KlobTheme.colors.muted else KlobTheme.colors.text,
+        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
         fontSize = 21.sp, fontWeight = FontWeight.SemiBold,
         modifier = if (value == null) Modifier.clearAndSetSemantics { contentDescription = "Unavailable" } else Modifier)
 }

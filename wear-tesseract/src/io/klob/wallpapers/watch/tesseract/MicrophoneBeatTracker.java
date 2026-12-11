@@ -8,7 +8,7 @@ import android.media.MediaRecorder;
 import android.os.SystemClock;
 import android.util.Log;
 
-/** Streams watch microphone PCM into BassPulse (35-210 Hz band-pass RMS) without saving audio. */
+/** Streams watch microphone PCM into BassPulse (bass and lower kick harmonics) without saving audio. */
 final class MicrophoneBeatTracker {
     private static final String TAG = "RgbTesseract";
     private static final int SAMPLE_RATE = 16_000;

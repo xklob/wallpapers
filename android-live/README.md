@@ -6,7 +6,7 @@ The Android 13+ app includes **Mandelbrot Zoom** and the three RGB patterns from
 | --- | --- |
 | ![rgb geometry live settings in the light theme](docs/settings-light.png) | ![rgb geometry live settings in the dark theme](docs/settings-dark.png) |
 
-Screenshots are from version 1.13.0 on an Android 16 emulator.
+Screenshots are from version 1.13.1 on an Android 16 emulator.
 
 **Mandelbrot Zoom** starts on the full black silhouette with a cobalt field and luminous edges, then dives into a real miniature Mandelbrot set. At 1×, the zoom loops every 32 seconds. It offers 0.25× to 4× speed and 15, 30, or 60 fps caps. Actual frame rate depends on the device. Mandelbrot offers **Balanced** half-resolution textures, **High** full-resolution textures, and **Ultra** full-resolution textures with four-sample antialiasing. The outlines stay in place as you zoom. The regular wallpaper button saves a still view.
 
@@ -23,15 +23,19 @@ The live wallpaper fits the artwork to its surface and animates only while visib
 
 Install [rgb poly and rgb poly link](../wear-tesseract/README.md#install) on the paired watch. Open rgb poly once. On your phone, scroll below **Color & Audio** to **rgb poly // Wear OS** and tap **Watch settings**.
 
-| Live reading | Edit interval |
+| First lock in progress | Checking a new tempo |
 | --- | --- |
-| ![Watch tempo and settings in the light theme](docs/poly-light.png) | ![Selecting four morphs per beat in the dark theme](docs/poly-dark.png) |
+| ![Two of four hits toward a 155 BPM lock in the light theme](docs/poly-light.png) | ![Holding 155 BPM while checking 168 BPM in the dark theme](docs/poly-dark.png) |
 
-Android 16 emulator screenshots use simulated watch readings from the separate test APK.
+The watch controls above are from version 1.13.1 on an Android 16 emulator with simulated readings in a separate test APK.
 
 Choose Pure, Clock or Dim and select one interval across the two rows. Tap **Apply to watch** to save. Back or Cancel discards edits. The watch confirms changes and keeps them across launches. Settings can be changed while rgb poly is closed. To see live readings, open it on the watch, swipe up to enable listening and allow microphone access.
 
-Detected tempo and confidence come from the watch. If the beat drops out, the app labels the held or default morph tempo separately. The watch keeps its last reliable tempo for up to 30 seconds, then runs at 120 BPM. Bass pulse adds a synchronized thump and glow. The phone's wallpaper audio controls are independent.
+**Morph tempo** is the BPM driving the shapes. **Live** follows the beat. **Held** counts down the remaining time on the last reliable tempo. After 30 seconds without a lock, the watch returns to **Default** at 120 BPM. **Last lock** keeps the previous reading visible for that session.
+
+The line on the confidence bar marks the current threshold. The bar turns green once the candidate reaches it. The squares count matching hits. For example, the right screenshot shows 72% confidence, but only 4 of 11 hits toward 168 BPM. The watch keeps using 155 BPM until the new beat holds.
+
+The first lock needs four matching hits at 55% or higher. A live beat needs 48% to keep tracking. A different tempo needs 8 to 11 matching hits at 65% or higher, depending on how long the previous beat held. Bass pulse adds a synchronized thump and glow. The phone's wallpaper audio controls are independent.
 
 ## Audio Sync
 
