@@ -1,6 +1,8 @@
 package io.klob.wallpapers.watch.tesseract;
 
 import android.content.Context;
+import android.animation.ValueAnimator;
+import io.klob.wallpapers.poly.Poly.*;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -24,48 +26,8 @@ import java.util.Locale;
  * solid glowing front edges, continuous RGB hue rotation, and live bass reactivity.
  */
 final class TesseractView extends View {
-    enum Mode {
-        PURE("PURE", 1.0f),
-        CLOCK("CLOCK", 1.0f),
-        DIM("DIM", 0.58f);
-
-        final String label;
-        final float alphaScale;
-
-        Mode(String label, float alphaScale) {
-            this.label = label;
-            this.alphaScale = alphaScale;
-        }
-
-        Mode next() {
-            Mode[] values = values();
-            return values[(ordinal() + 1) % values.length];
-        }
-    }
-
-    enum Speed {
-        MEDIUM("10S", 10_000L, 1.0f),
-        FAST("4S", 4_000L, 1.85f),
-        SLOW("20S", 20_000L, 0.55f);
-
-        final String label;
-        final long huePeriodMs;
-        final float animRate;
-
-        Speed(String label, long huePeriodMs, float animRate) {
-            this.label = label;
-            this.huePeriodMs = huePeriodMs;
-            this.animRate = animRate;
-        }
-
-        Speed next() {
-            Speed[] values = values();
-            return values[(ordinal() + 1) % values.length];
-        }
-    }
-
     interface Listener {
-        void onStateChanged(Mode mode, Speed speed, boolean bassPulse);
+        void onStateChanged(Settings settings);
     }
 
     private static final float DESIGN_SIZE = 456f;
@@ -111,15 +73,17 @@ final class TesseractView extends View {
     private final BassPulse bassPulse;
     private final Listener listener;
 
-    private Mode mode;
-    private Speed speed;
-    private boolean bassEnabled;
+    private Settings settings;
+    private final Paint hudSurface = new Paint();
+    private boolean showTempo;
+    private long lastTempoUpdate;
+    private String tempoText = "";
     private int batteryPercent = -1;
     private int heartRate = 0;
     private boolean running;
     private long lastTickMs = SystemClock.uptimeMillis();
     private float huePhase;
-    private float polyClock;
+    private long rateOffset;
     private float orbitClock;
     private long hudUntilMs;
     private String hudText = "";
@@ -133,12 +97,10 @@ final class TesseractView extends View {
         }
     };
 
-    TesseractView(Context context, Mode initialMode, Speed initialSpeed, boolean initialBass,
+    TesseractView(Context context, Settings initial,
             BassPulse bassPulse, Listener listener) {
         super(context);
-        this.mode = initialMode;
-        this.speed = initialSpeed;
-        this.bassEnabled = initialBass;
+        this.settings = initial;
         this.bassPulse = bassPulse;
         this.listener = listener;
         setKeepScreenOn(true);
@@ -182,7 +144,8 @@ final class TesseractView extends View {
         metaPaint.setShadowLayer(10f, 0f, 0f, 0xCC000000);
 
         hudPaint.setTypeface(medium);
-        hudPaint.setTextSize(16f);
+        hudSurface.setColor(0xFF171717);
+        hudPaint.setTextSize(23f);
         hudPaint.setTextAlign(Paint.Align.CENTER);
 
         gestures = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
@@ -193,44 +156,60 @@ final class TesseractView extends View {
 
             @Override
             public boolean onSingleTapConfirmed(MotionEvent e) {
-                mode = mode.next();
-                notifyChange();
+                Mode[] modes = Mode.values();
+                change(modes[(settings.mode.ordinal() + 1) % modes.length], settings.rate,
+                        settings.listen, settings.bass);
                 return true;
             }
 
             @Override
             public boolean onDoubleTap(MotionEvent e) {
-                speed = speed.next();
-                notifyChange();
+                Rate[] rates = Rate.values();
+                change(settings.mode, rates[(settings.rate.ordinal() + 1) % rates.length],
+                        settings.listen, settings.bass);
                 return true;
             }
 
             @Override
             public void onLongPress(MotionEvent e) {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-                bassEnabled = !bassEnabled;
-                notifyChange();
+                boolean bass = !settings.bass;
+                change(settings.mode, settings.rate, settings.listen || bass, bass);
+            }
+
+            @Override public boolean onFling(MotionEvent down, MotionEvent up, float vx, float vy) {
+                if (down == null || Math.abs(vy) <= Math.abs(vx)
+                        || Math.abs(up.getY() - down.getY()) < getHeight() * .20f) return false;
+                change(settings.mode, settings.rate, vy < 0, settings.bass);
+                return true;
             }
         });
     }
 
-    private void notifyChange() {
-        showHud(statusLabel());
-        if (listener != null) {
-            listener.onStateChanged(mode, speed, bassEnabled);
+    private void change(Mode mode, Rate rate, boolean listen, boolean bass) {
+        listener.onStateChanged(new Settings(mode, rate, listen, bass));
+        showStatus();
+    }
+
+    void setSettings(Settings next) {
+        if (settings.equals(next)) return;
+        if (next.rate != settings.rate) {
+            double beats = bassPulse.clock.beats(SystemClock.uptimeMillis());
+            // Keep the current solid and join the new subdivision at its next boundary.
+            rateOffset += (long) Math.floor(beats / settings.rate.beats)
+                    - (long) Math.floor(beats / next.rate.beats);
         }
-        invalidate();
+        settings = next;
+        showStatus();
     }
 
-    String statusLabel() {
-        return mode.label + " // " + speed.label + (bassEnabled ? " // BASS" : "");
-    }
-
-    void setBassEnabled(boolean enabled) {
-        if (bassEnabled == enabled) return;
-        bassEnabled = enabled;
-        showHud(statusLabel());
-        invalidate();
+    void showStatus() {
+        String mode = settings.mode.name().substring(0, 1)
+                + settings.mode.name().substring(1).toLowerCase(Locale.ROOT);
+        showHud(mode + " // " + settings.rate.label
+                + (!settings.listen ? " // Mic off" : settings.bass ? " // Bass" : ""));
+        showTempo = true;
+        lastTempoUpdate = 0;
     }
 
     void setBatteryPercent(int percent) {
@@ -252,7 +231,9 @@ final class TesseractView extends View {
     }
 
     void showHud(String text) {
+        showTempo = false;
         hudText = text;
+        invalidate();
         hudUntilMs = SystemClock.uptimeMillis() + HUD_DURATION_MS;
     }
 
@@ -280,14 +261,19 @@ final class TesseractView extends View {
         lastTickMs = nowMs;
         float dtSec = dtMs / 1000f;
 
-        float pulse = bassEnabled ? bassPulse.pulse(nowMs) : 0f;
-        float activity = bassEnabled ? bassPulse.activity(nowMs) : 0f;
-
-        huePhase = (huePhase + dtMs / (float) speed.huePeriodMs + dtMs * pulse * activity * 0.00055f) % 1.0f;
-        polyClock += dtSec * speed.animRate * (1f + 0.35f * pulse * activity);
-        orbitClock += dtSec * speed.animRate * (1f + 0.90f * pulse * activity);
-
-        polyModel.sample(polyClock, frameState);
+        Mode mode = settings.mode;
+        boolean motion = ValueAnimator.areAnimatorsEnabled();
+        boolean reactive = settings.bass && settings.listen && motion;
+        float pulse = reactive ? bassPulse.pulse(nowMs) : 0f;
+        float activity = reactive ? bassPulse.activity(nowMs) : 0f;
+        BeatClock clock = bassPulse.clock;
+        if (motion) {
+            huePhase = (huePhase + dtMs / 10_000f + dtMs * pulse * activity * .00055f) % 1f;
+            orbitClock += dtSec * (1f + .90f * pulse * activity);
+        }
+        // Hue and orbit can surge with the sound. Only the beat grid advances the mesh.
+        double stages = motion ? rateOffset + clock.beats(nowMs) / settings.rate.beats : 0;
+        polyModel.sample(stages, settings.rate.beats * clock.periodMs(nowMs), frameState);
         PolyModel.Mesh mesh = frameState.mesh;
 
         float scale = Math.min(getWidth(), getHeight()) / DESIGN_SIZE;
@@ -298,7 +284,7 @@ final class TesseractView extends View {
         canvas.translate(offsetX, offsetY);
         canvas.scale(scale, scale);
 
-        float alphaMaster = mode.alphaScale * (1f - 0.30f * activity * (1f - pulse));
+        float alphaMaster = (mode == Mode.DIM ? .58f : 1f) * (1f - 0.30f * activity * (1f - pulse));
         float beatBloom = 1f + 0.55f * pulse * activity;
 
         // Subtle rotating rainbow bezel ring
@@ -411,24 +397,36 @@ final class TesseractView extends View {
             String hrPart = heartRate > 0 ? ("♥\uFE0E " + heartRate) : "♥\uFE0E --";
             String battPart = batteryPercent >= 0 ? (batteryPercent + "%") : "--%";
             metaPaint.setColor(rgbWheel(hueRad + 2.094395, 195, 60, 225));
-            drawCenteredText(canvas, hrPart + "  ·  " + battPart, CENTER, 404f, metaPaint);
+            drawCenteredText(canvas, hrPart + "  //  " + battPart, CENTER, 404f, metaPaint);
         }
 
-        // Subtle live bass status dot when BASS is armed
-        if (bassEnabled && nowMs >= hudUntilMs) {
+        if (settings.listen && nowMs >= hudUntilMs) {
             boolean hearing = bassPulse.hasSignal(nowMs);
-            int dotAlpha = hearing ? clamp255(Math.round(115f + 140f * pulse)) : 60;
-            float dotR = hearing ? (3.2f + 2.8f * pulse) : 2.6f;
-            float dotY = mode == Mode.CLOCK ? 378f : 422f;
-            dotPaint.setColor(rgbWheel(hueRad + 2.094395, 180, 75, dotAlpha));
-            canvas.drawCircle(CENTER, dotY, dotR, dotPaint);
+            dotPaint.setColor(hearing ? 0xFF00FF00 : 0xFFA5A5A0);
+            canvas.drawCircle(CENTER, mode == Mode.CLOCK ? 368f : 414f,
+                    hearing ? 3.2f + 2.8f * pulse : 2.6f, dotPaint);
         }
 
-        // Brief HUD pill when switching modes / speeds / bass
         if (nowMs < hudUntilMs && !hudText.isEmpty()) {
-            float fade = Math.min(1f, (hudUntilMs - nowMs) / 350f);
-            hudPaint.setColor(Color.argb(Math.round(215f * fade), 232, 236, 250));
-            drawCenteredText(canvas, hudText, CENTER, 384f, hudPaint);
+            if (showTempo && nowMs - lastTempoUpdate >= 150) {
+                Source source = clock.source(nowMs);
+                tempoText = Math.round(60_000 / clock.periodMs(nowMs)) + " BPM // "
+                        + (source == Source.LIVE ? "Live" : source == Source.HELD ? "Held" : "Default");
+                lastTempoUpdate = nowMs;
+            }
+            // Opaque Ink makes the short-lived controls readable across the moving neon edges.
+            canvas.drawRect(58, 259, 398, showTempo ? 333 : 302, hudSurface);
+            hudPaint.setColor(0xFFEEEEEA);
+            hudPaint.setTextSize(23f);
+            if (hudPaint.measureText(hudText) > 322) {
+                hudPaint.setTextSize(23f * 322 / hudPaint.measureText(hudText));
+            }
+            drawCenteredText(canvas, hudText, CENTER, 281, hudPaint);
+            if (showTempo) {
+                hudPaint.setTextSize(21f);
+                hudPaint.setColor(clock.source(nowMs) == Source.LIVE ? 0xFF00FF00 : 0xFFA5A5A0);
+                drawCenteredText(canvas, tempoText, CENTER, 312, hudPaint);
+            }
         }
 
         canvas.restore();

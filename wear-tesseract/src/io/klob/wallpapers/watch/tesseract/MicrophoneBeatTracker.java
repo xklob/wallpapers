@@ -12,8 +12,7 @@ import android.util.Log;
 final class MicrophoneBeatTracker {
     private static final String TAG = "RgbTesseract";
     private static final int SAMPLE_RATE = 16_000;
-    private static final int BLOCK_SIZE = 512;
-    private static final float LEVEL_SCALE = 1_000f;
+    private static final int BLOCK_SIZE = 256;
 
     private final Context context;
     private final BassPulse pulses;
@@ -39,6 +38,14 @@ final class MicrophoneBeatTracker {
             worker = null;
         }
         pulses.reset();
+    }
+
+    synchronized boolean recording() {
+        return worker != null && worker.recording;
+    }
+
+    synchronized boolean failed() {
+        return worker != null && worker.failed;
     }
 
     private AudioRecord openRecorder() {
@@ -85,9 +92,25 @@ final class MicrophoneBeatTracker {
 
     private final class CaptureWorker implements Runnable {
         volatile boolean active = true;
+        volatile boolean recording;
+        volatile boolean failed;
 
         @Override
         public void run() {
+            try {
+                capture();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Watch microphone unavailable", e);
+            } finally {
+                synchronized (MicrophoneBeatTracker.this) {
+                    recording = false;
+                    failed = active;
+                    if (worker == this) pulses.reset();
+                }
+            }
+        }
+
+        private void capture() {
             AudioRecord recorder = openRecorder();
             if (recorder == null) {
                 Log.w(TAG, "Unable to initialize watch microphone");
@@ -100,6 +123,7 @@ final class MicrophoneBeatTracker {
                     Log.w(TAG, "Watch microphone failed to start recording");
                     return;
                 }
+                recording = true;
                 readLoop(recorder);
             } catch (RuntimeException e) {
                 Log.w(TAG, "Watch microphone capture stopped", e);
@@ -116,11 +140,7 @@ final class MicrophoneBeatTracker {
 
         private void readLoop(AudioRecord recorder) {
             short[] buffer = new short[BLOCK_SIZE];
-            int rate = recorder.getSampleRate();
-            float bassCeiling = coefficient(210f, rate);
-            float bassFloor = coefficient(35f, rate);
-            float low = 0f;
-            float upperBass = 0f;
+            BassFilter filter = new BassFilter(recorder.getSampleRate());
             int offset = 0;
 
             while (active) {
@@ -128,30 +148,16 @@ final class MicrophoneBeatTracker {
                 if (read < 0) break;
                 offset += read;
                 if (offset < BLOCK_SIZE) {
-                    SystemClock.sleep(10);
+                    SystemClock.sleep(5);
                     continue;
                 }
                 offset = 0;
 
-                float bassPower = 0f;
-                float totalPower = 0f;
-                for (int i = 0; i < BLOCK_SIZE; i++) {
-                    float sample = buffer[i] / 32768f;
-                    upperBass += bassCeiling * (sample - upperBass);
-                    low += bassFloor * (sample - low);
-                    float band = upperBass - low;
-                    bassPower += band * band;
-                    float ac = sample - low;
-                    totalPower += ac * ac;
+                filter.analyze(buffer);
+                synchronized (MicrophoneBeatTracker.this) {
+                    if (active) pulses.analyzeLevels(filter.audible, filter.level, SystemClock.uptimeMillis());
                 }
-                float bass = (float) Math.sqrt(bassPower / BLOCK_SIZE) * LEVEL_SCALE;
-                boolean audible = totalPower / BLOCK_SIZE >= 0.005f * 0.005f;
-                pulses.analyzeLevels(audible, bass, SystemClock.uptimeMillis());
             }
         }
-    }
-
-    private static float coefficient(float hertz, int sampleRate) {
-        return 1f - (float) Math.exp(-2.0 * Math.PI * hertz / sampleRate);
     }
 }

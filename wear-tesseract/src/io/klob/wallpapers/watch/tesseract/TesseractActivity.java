@@ -7,6 +7,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.ActivityNotFoundException;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -15,25 +18,35 @@ import android.hardware.SensorManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 
+import io.klob.wallpapers.poly.Poly;
+import io.klob.wallpapers.poly.Poly.*;
+
 public final class TesseractActivity extends Activity implements SensorEventListener, TesseractView.Listener {
     private static final String PREFS = "wear_tesseract";
     private static final String KEY_MODE = "mode";
-    private static final String KEY_SPEED = "speed";
+    private static final String KEY_RATE = "morph_rate";
+    private static final String KEY_LISTEN = "beat_tracking";
     private static final String KEY_BASS = "bass_pulse";
     private static final String PERM_READ_HEART_RATE = "android.permission.health.READ_HEART_RATE";
     private static final int REQ_HEART_RATE = 201;
     private static final int REQ_AUDIO = 202;
 
-    private final BassPulse bassPulse = new BassPulse();
+    // The provider and gestures run on the main thread. A stopped app can save settings
+    // without launching the activity or opening the microphone.
+    private static TesseractActivity foreground;
+    private final BassPulse bassPulse = new BassPulse(SystemClock.uptimeMillis());
     private MicrophoneBeatTracker micTracker;
     private TesseractView tesseractView;
     private SensorManager sensorManager;
     private Sensor heartRateSensor;
-    private boolean bassEnabled;
+    private Settings settings;
+    private boolean requesting;
+    private boolean promptAudio;
     private boolean resumed;
     private boolean batteryRegistered;
     private boolean sensorRegistered;
@@ -54,17 +67,13 @@ public final class TesseractActivity extends Activity implements SensorEventList
         setTurnScreenOn(true);
 
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        TesseractView.Mode mode = parseEnum(TesseractView.Mode.class, prefs.getString(KEY_MODE, null),
-                TesseractView.Mode.PURE);
-        TesseractView.Speed speed = parseEnum(TesseractView.Speed.class, prefs.getString(KEY_SPEED, null),
-                TesseractView.Speed.MEDIUM);
-        bassEnabled = prefs.getBoolean(KEY_BASS, false);
-
+        settings = read(prefs);
+        promptAudio = settings.listen && !hasAudioPermission();
         micTracker = new MicrophoneBeatTracker(this, bassPulse);
-        tesseractView = new TesseractView(this, mode, speed, bassEnabled, bassPulse, this);
+        tesseractView = new TesseractView(this, settings, bassPulse, this);
         setContentView(tesseractView);
-        applyBrightness(mode);
-        tesseractView.showHud(tesseractView.statusLabel());
+        applyBrightness(settings.mode);
+        tesseractView.showStatus();
 
         sensorManager = (SensorManager) getSystemService(SENSOR_SERVICE);
         if (sensorManager != null) {
@@ -72,8 +81,25 @@ public final class TesseractActivity extends Activity implements SensorEventList
         }
 
         hideSystemBars();
-        if (mode == TesseractView.Mode.CLOCK) {
-            ensureHeartRatePermission();
+        activateNewLink(prefs);
+    }
+
+    // Sideloaded helpers initially have FLAG_STOPPED, so they may not receive Wear requests.
+    // Activate only once per install. Leave a subsequent deliberate force-stop alone.
+    private void activateNewLink(SharedPreferences prefs) {
+        try {
+            PackageManager pm = getPackageManager();
+            PackageInfo link = pm.getPackageInfo(Poly.CATALOG, PackageManager.PackageInfoFlags.of(0));
+            if (prefs.getLong("link_install", -1) == link.firstInstallTime) return;
+            if (!pm.hasSigningCertificate(Poly.CATALOG, Poly.digest(PolyProvider.LINK_CERT),
+                    PackageManager.CERT_INPUT_SHA256)) return;
+            if ((link.applicationInfo.flags & ApplicationInfo.FLAG_STOPPED) != 0) {
+                startActivity(new Intent().setClassName(Poly.CATALOG,
+                        "io.klob.wallpapers.bridge.ActivateActivity").addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION));
+            }
+            prefs.edit().putLong("link_install", link.firstInstallTime).apply();
+        } catch (PackageManager.NameNotFoundException | ActivityNotFoundException | SecurityException ignored) {
+            // Standalone use needs no link.
         }
     }
 
@@ -81,6 +107,7 @@ public final class TesseractActivity extends Activity implements SensorEventList
     protected void onResume() {
         super.onResume();
         resumed = true;
+        foreground = this;
         hideSystemBars();
         tesseractView.setRunning(true);
 
@@ -89,13 +116,13 @@ public final class TesseractActivity extends Activity implements SensorEventList
         if (sticky != null) {
             updateBattery(sticky);
         }
-        startHeartRateSensor();
-        updateAudioCapture(false);
+        apply(read(getSharedPreferences(PREFS, MODE_PRIVATE)), promptAudio);
     }
 
     @Override
     protected void onPause() {
         resumed = false;
+        if (foreground == this) foreground = null;
         tesseractView.setRunning(false);
         micTracker.stop();
         if (batteryRegistered) {
@@ -111,34 +138,74 @@ public final class TesseractActivity extends Activity implements SensorEventList
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode == REQ_HEART_RATE) {
-            startHeartRateSensor();
-        } else if (requestCode == REQ_AUDIO) {
-            if (hasAudioPermission()) {
-                updateAudioCapture(false);
-            } else {
-                bassEnabled = false;
-                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_BASS, false).apply();
-                tesseractView.setBassEnabled(false);
-                tesseractView.showHud("MIC DENIED");
-            }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        requesting = false;
+        if (requestCode == REQ_AUDIO && !hasAudioPermission()) {
+            onStateChanged(new Settings(settings.mode, settings.rate, false, settings.bass));
+            tesseractView.showHud("Mic off // Swipe up to retry");
+        } else if (resumed) {
+            apply(settings, false);
         }
     }
 
-    @Override
-    public void onStateChanged(TesseractView.Mode mode, TesseractView.Speed speed, boolean bass) {
-        bassEnabled = bass;
-        getSharedPreferences(PREFS, MODE_PRIVATE)
-                .edit()
-                .putString(KEY_MODE, mode.name())
-                .putString(KEY_SPEED, speed.name())
-                .putBoolean(KEY_BASS, bass)
-                .apply();
-        applyBrightness(mode);
-        if (mode == TesseractView.Mode.CLOCK) {
-            ensureHeartRatePermission();
+    private static Settings read(SharedPreferences prefs) {
+        Mode mode = parseEnum(Mode.class, prefs.getString(KEY_MODE, null), Mode.PURE);
+        Rate rate = parseEnum(Rate.class, prefs.getString(KEY_RATE, null), Rate.BEAT);
+        return new Settings(mode, rate, prefs.getBoolean(KEY_LISTEN, true), prefs.getBoolean(KEY_BASS, false));
+    }
+
+    private static void save(SharedPreferences prefs, Settings next) {
+        prefs.edit().putString(KEY_MODE, next.mode.name()).putString(KEY_RATE, next.rate.name())
+                .putBoolean(KEY_BASS, next.bass).putBoolean(KEY_LISTEN, next.listen).remove("speed").apply();
+    }
+
+    static Status exchange(Context context, byte[] request) {
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, MODE_PRIVATE);
+        Settings saved = read(prefs);
+        Settings next = Poly.apply(request, saved);
+        TesseractActivity active = foreground;
+        if (!next.equals(saved)) {
+            save(prefs, next);
+            if (active != null) active.apply(next, next.listen && !saved.listen);
         }
-        updateAudioCapture(true);
+        if (active == null) return new Status(next, Source.DEFAULT, Mic.IDLE, 120, -1);
+        long now = SystemClock.uptimeMillis();
+        BeatClock clock = active.bassPulse.clock;
+        Mic mic = !next.listen ? Mic.OFF : !active.hasAudioPermission() ? Mic.PERMISSION
+                : active.micTracker.failed() ? Mic.UNAVAILABLE
+                : active.micTracker.recording() ? Mic.LISTENING : Mic.STARTING;
+        synchronized (clock) {
+            return new Status(next, clock.source(now), mic, 60_000 / clock.periodMs(now), clock.confidence(now));
+        }
+    }
+
+    @Override public void onStateChanged(Settings next) {
+        save(getSharedPreferences(PREFS, MODE_PRIVATE), next);
+        apply(next, next.listen);
+    }
+
+    private void apply(Settings next, boolean allowPrompt) {
+        settings = next;
+        tesseractView.setSettings(next);
+        applyBrightness(next.mode);
+        if (!resumed) return;
+        if (!next.listen) {
+            micTracker.stop();
+        } else if (hasAudioPermission()) {
+            micTracker.start();
+        } else if (allowPrompt && !requesting) {
+            requesting = true;
+            promptAudio = false;
+            requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_AUDIO);
+            return;
+        }
+        if (next.mode == Mode.CLOCK && !requesting) {
+            ensureHeartRatePermission();
+            startHeartRateSensor();
+        } else if (sensorRegistered) {
+            sensorManager.unregisterListener(this);
+            sensorRegistered = false;
+        }
     }
 
     @Override
@@ -155,21 +222,9 @@ public final class TesseractActivity extends Activity implements SensorEventList
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
     }
 
-    private void updateAudioCapture(boolean allowPrompt) {
-        if (!resumed || !bassEnabled) {
-            micTracker.stop();
-            return;
-        }
-        if (hasAudioPermission()) {
-            micTracker.start();
-        } else if (allowPrompt) {
-            requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, REQ_AUDIO);
-        }
-    }
-
-    private void applyBrightness(TesseractView.Mode mode) {
+    private void applyBrightness(Mode mode) {
         WindowManager.LayoutParams params = getWindow().getAttributes();
-        params.screenBrightness = (mode == TesseractView.Mode.DIM)
+        params.screenBrightness = (mode == Mode.DIM)
                 ? 0.18f
                 : WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
         getWindow().setAttributes(params);
@@ -200,6 +255,7 @@ public final class TesseractActivity extends Activity implements SensorEventList
     private void ensureHeartRatePermission() {
         if (!hasHeartRatePermission() && !askedHeartRate) {
             askedHeartRate = true;
+            requesting = true;
             requestPermissions(new String[] { heartRatePermission() }, REQ_HEART_RATE);
         }
     }

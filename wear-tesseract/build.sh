@@ -23,7 +23,7 @@ python3 "$project/prepare_assets.py" --font "$font" \
     --java "$staging/generated" -A "$staging/assets" \
     -o "$staging/resources.apk" "$staging/compiled.zip"
 
-mapfile -t sources < <(find "$project/src" "$staging/generated" -name '*.java' -print | sort)
+mapfile -t sources < <(find "$project/src" "$project/../shared-poly/src" "$staging/generated" -name '*.java' -print | sort)
 javac --release 11 -encoding UTF-8 -classpath "$platform" -d "$staging/classes" "${sources[@]}"
 
 mapfile -t classes < <(find "$staging/classes" -name '*.class' -print | sort)

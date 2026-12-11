@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.type.watch" android:required="true" />
+    <queries><package android:name="io.klob.wallpapers.watch.tesseract" /></queries>
+    <application android:allowBackup="false" android:label="rgb poly link">
+        <meta-data android:name="com.google.android.wearable.standalone" android:value="false" />
+        <activity android:name=".ActivateActivity" android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" />
+        <service android:name=".PolyLinkService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.REQUEST_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:path="/rgb-poly/v1" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

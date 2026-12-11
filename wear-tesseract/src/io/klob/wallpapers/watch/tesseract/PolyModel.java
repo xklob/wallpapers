@@ -19,9 +19,6 @@ final class PolyModel {
     private static final double EPS = 1e-6;
     private static final int MORPH_STEPS = 18;
     static final int NUM_SHAPES = 6;
-    static final float HOLD_SECONDS = 1.20f;
-    static final float MORPH_SECONDS = 0.25f;
-    static final float STAGE_SECONDS = HOLD_SECONDS + MORPH_SECONDS;
 
     static final class Mesh {
         final float[][] vertices;
@@ -106,21 +103,19 @@ final class PolyModel {
         }
     }
 
-    void sample(float timelineSec, FrameState out) {
-        float cycleSec = NUM_SHAPES * STAGE_SECONDS;
-        float pos = ((timelineSec % cycleSec) + cycleSec) % cycleSec;
-        int stage = Math.min(NUM_SHAPES - 1, (int) (pos / STAGE_SECONDS));
-        float inStage = pos - stage * STAGE_SECONDS;
-
-        if (inStage < HOLD_SECONDS) {
+    /** One stage per selected musical interval. Finish the transition on its boundary. */
+    void sample(double stages, double intervalMs, FrameState out) {
+        double whole = Math.floor(stages);
+        int stage = Math.floorMod((long) whole, NUM_SHAPES);
+        double fraction = stages - whole;
+        // Leave enough frames for subdivision morphs without stretching an eight-beat change.
+        double hold = 1 - Math.min(.65, 190 / intervalMs);
+        if (fraction < hold) {
             out.mesh = baseMeshes[stage];
-            // Poly's subtle hold breath
-            float holdFrac = inStage / HOLD_SECONDS;
-            out.scale = 1.0f + 0.015f * (float) Math.sin(holdFrac * Math.PI * 2.0);
+            out.scale = 1.0f + 0.015f * (float) Math.sin(fraction / hold * Math.PI * 2.0);
             return;
         }
-
-        float morphProgress = Math.max(0f, Math.min(1f, (inStage - HOLD_SECONDS) / MORPH_SECONDS));
+        float morphProgress = (float) ((fraction - hold) / (1 - hold));
         int nextStage = (stage + 1) % NUM_SHAPES;
 
         if (stage == 0) {

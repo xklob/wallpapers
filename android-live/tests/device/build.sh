@@ -6,7 +6,7 @@ sdk=${ANDROID_SDK_ROOT:?Set ANDROID_SDK_ROOT}
 tools="$sdk/build-tools/36.0.0"
 platform="$sdk/platforms/android-36/android.jar"
 build=${DEVICE_TEST_BUILD:-"$project/../../build/apply-test"}
-classes=${APP_CLASSES:-"$project/../../build/classes"}
+classes=${APP_CLASSES:-"$project/../../build/intermediates/javac/release/compileReleaseJavaWithJavac/classes"}
 mkdir -p "$build/classes" "$build/dex"
 "$tools/aapt2" link --manifest "$project/AndroidManifest.xml" -I "$platform" -o "$build/test.apk"
 javac --release 8 -classpath "$platform:$classes" -d "$build/classes" "$project"/*.java

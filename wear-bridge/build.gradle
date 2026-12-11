@@ -1,0 +1,29 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'io.klob.wallpapers.bridge'
+    compileSdk 36
+    defaultConfig {
+        // Wear OS Data Layer requires the phone's application ID and signing identity.
+        applicationId 'io.klob.wallpapers.catalog'
+        minSdk 33
+        targetSdk 36
+        versionCode 1
+        versionName '1.0.0'
+    }
+    buildTypes {
+        probe { initWith release }
+    }
+    sourceSets {
+        probe {
+            manifest.srcFile 'tests/AndroidManifest.xml'
+            java.srcDirs = ['tests']
+        }
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src', '../shared-poly/src']
+            res.srcDirs = ['res']
+        }
+    }
+}
+dependencies { implementation 'com.google.android.gms:play-services-wearable:20.0.1' }

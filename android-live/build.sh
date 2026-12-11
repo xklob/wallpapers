@@ -3,10 +3,9 @@ set -euo pipefail
 
 project=$(cd -- "$(dirname -- "$0")" && pwd)
 sdk=${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}
-platform=${ANDROID_JAR:-"${sdk:?Set ANDROID_SDK_ROOT or ANDROID_JAR}/platforms/android-36/android.jar"}
-tools=${ANDROID_BUILD_TOOLS:-"${sdk:?Set ANDROID_SDK_ROOT or ANDROID_BUILD_TOOLS}/build-tools/36.0.0"}
+export ANDROID_HOME="${sdk:?Set ANDROID_SDK_ROOT or ANDROID_HOME}"
 build=$(realpath -m -- "${BUILD_DIR:-"$project/build"}")
-mkdir -p "$build/generated" "$build/classes" "$build/dex"
+mkdir -p "$build"
 # AndroidSVG renders only bundled artwork. Pin the dependency for repeatable builds.
 svgjar="${ANDROIDSVG_JAR:-$build/androidsvg-1.4.jar}"
 if [[ ! -f "$svgjar" && -z ${ANDROIDSVG_JAR:-} ]]; then
@@ -27,22 +26,10 @@ if [[ -z ${ART_ASSETS:-} ]]; then
     mv -- "$staging" "$assets"
 fi
 
-"$tools/aapt2" compile --dir "$project/res" -o "$build/resources.zip"
-"$tools/aapt2" link -I "$platform" --manifest "$project/AndroidManifest.xml" \
-    --rename-manifest-package io.klob.wallpapers.catalog \
-    --java "$build/generated" -A "$assets" -o "$build/resources.apk" "$build/resources.zip"
-
-mapfile -t sources < <(find "$project/src" "$build/generated" -name '*.java' -print | sort)
-if [[ -n ${ECJ_JAR:-} ]]; then
-    java -jar "$ECJ_JAR" -8 -encoding UTF-8 -classpath "$platform:$svgjar" -d "$build/classes" "${sources[@]}"
-else
-    javac --release 8 -encoding UTF-8 -classpath "$platform:$svgjar" -d "$build/classes" "${sources[@]}"
-fi
-mapfile -t classes < <(find "$build/classes" -name '*.class' -print | sort)
-"$tools/d8" --lib "$platform" --min-api 33 --release --output "$build/dex" "$svgjar" "${classes[@]}"
-
-apk="$build/rgb-geometry-live-unsigned.apk"
-cp "$build/resources.apk" "$apk"
-zip -q -j "$apk" "$build/dex/classes.dex"
-"$tools/zipalign" -f 4 "$apk" "$build/rgb-geometry-live-aligned.apk"
-echo "Built $build/rgb-geometry-live-aligned.apk"
+export ANDROIDSVG_JAR ART_ASSETS
+ANDROIDSVG_JAR=$(realpath "$svgjar")
+ART_ASSETS=$(realpath "$assets")
+"$project/gradlew" -p "$project" :assembleRelease :wear-bridge:assembleRelease "$@"
+cp "$project/build/outputs/apk/release/rgb-geometry-live-release-unsigned.apk" "$build/rgb-geometry-live-aligned.apk"
+cp "$project/../wear-bridge/build/outputs/apk/release/wear-bridge-release-unsigned.apk" "$build/rgb-poly-link-aligned.apk"
+echo "Built $build/rgb-geometry-live-aligned.apk and $build/rgb-poly-link-aligned.apk"

@@ -1,11 +1,17 @@
 package io.klob.wallpapers.watch.tesseract;
 
+import io.klob.wallpapers.poly.Poly.Source;
+
 /** Adaptive bass-band onset detector for real-time beat pulsing without retaining audio. */
 final class BassPulse {
     private static final long NO_AUDIO = -1L;
     private static final long SIGNAL_HOLD_MS = 400L;
     private static final long SIGNAL_FADE_MS = 700L;
     private static final long MIN_PULSE_GAP_MS = 165L;
+
+    final BeatClock clock;
+
+    BassPulse(long now) { clock = new BeatClock(now); }
 
     private long lastSignalAt = NO_AUDIO;
     private long signalStartedAt = NO_AUDIO;
@@ -33,6 +39,7 @@ final class BassPulse {
         if (audible && aboveFloor && rising && pastCooldown) {
             previousPulseAt = lastPulseAt;
             lastPulseAt = now;
+            clock.onset(now);
         }
 
         float adaptation = lastFrameAt == NO_AUDIO ? 0.08f
@@ -47,6 +54,12 @@ final class BassPulse {
     }
 
     synchronized float pulse(long now) {
+        if (clock.source(now) == Source.LIVE) {
+            // On lock the shape arrives and the thump peaks at the same phase.
+            double phase = clock.beats(now);
+            double elapsed = (phase - Math.floor(phase)) * clock.periodMs(now);
+            return (float) Math.exp(-elapsed / 115.0);
+        }
         return Math.max(envelope(lastPulseAt, now), envelope(previousPulseAt, now));
     }
 
@@ -59,6 +72,7 @@ final class BassPulse {
     }
 
     synchronized void reset() {
+        clock.stopListening();
         lastSignalAt = NO_AUDIO;
         signalStartedAt = NO_AUDIO;
         lastFrameAt = NO_AUDIO;

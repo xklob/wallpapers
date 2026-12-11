@@ -263,6 +263,14 @@ public final class SettingsActivity extends Activity {
         speed.setEnabled(Settings.enabled(preferences, Settings.ANIMATE));
         addAudioSync(colorControls);
         addAudioTuner(audioDetails);
+        LinearLayout watch = addPanel(column, "rgb poly // Wear OS");
+        addText(watch, "Check the beat and change how shapes move on your watch.", 13);
+        Button watchSettings = style.button(false);
+        watchSettings.setText("Watch settings");
+        watchSettings.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null,
+                style.icon(AppStyle.CHEVRON, style.muted), null);
+        watchSettings.setOnClickListener(view -> startActivity(new Intent(this, PolyActivity.class)));
+        watch.addView(watchSettings, fullWidth(-2, 10));
         addVersionLabel(column);
         refreshAppearance();
         if (savedInstanceState != null) scroll.post(() -> {
